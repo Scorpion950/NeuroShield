@@ -48,8 +48,7 @@ router.get('/me', authMiddleware, (req, res) => {
 // POST /api/auth/users - Create new admin (super_admin only)
 router.post('/users', authMiddleware, async (req, res) => {
   try {
-    const SUPER_ADMINS = ['yash', 'shravani'];
-    if (!SUPER_ADMINS.includes(req.user.username?.toLowerCase())) {
+    if (req.user.role !== 'super_admin') {
       return res.status(403).json({ success: false, message: 'Only super admins can create admin accounts.' });
     }
 

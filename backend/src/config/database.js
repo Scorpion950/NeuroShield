@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
+const { randomUUID } = require('crypto');
 
 let pool;
 
@@ -175,22 +176,23 @@ async function initializeDatabase() {
 }
 
 async function seedAdmins() {
-  const admins = [
-    { id: 'admin-yash-001', username: 'yash', password: 'Yash123', email: 'yash@neuroshield.io' },
-    { id: 'admin-shravani-001', username: 'shravani', password: 'Shravani', email: 'shravani@neuroshield.io' }
-  ];
+  const username = process.env.ADMIN_USERNAME?.trim();
+  const password = process.env.ADMIN_PASSWORD;
 
-  for (const admin of admins) {
-    const existing = await queryOne('SELECT id FROM users WHERE username = $1', [admin.username]);
-    if (!existing) {
-      const hash = bcrypt.hashSync(admin.password, 10);
-      await execute(
-        `INSERT INTO users (id, username, password, email, role, created_by) VALUES ($1, $2, $3, $4, 'super_admin', 'system')`,
-        [admin.id, admin.username, hash, admin.email]
-      );
-      console.log(`[DB] Admin account created: ${admin.username}`);
-    }
+  if (!username || !password) {
+    console.warn('[DB] Admin seed skipped: configure ADMIN_USERNAME and ADMIN_PASSWORD in the environment.');
+    return;
   }
+
+  const existing = await queryOne('SELECT id FROM users WHERE username = $1', [username]);
+  if (existing) return;
+
+  const hash = bcrypt.hashSync(password, 10);
+  await execute(
+    `INSERT INTO users (id, username, password, email, role, created_by) VALUES ($1, $2, $3, $4, 'super_admin', 'system')`,
+    [randomUUID(), username, hash, null]
+  );
+  console.log('[DB] Initial super-admin account created from environment configuration.');
 }
 
 async function seedMiniBank() {

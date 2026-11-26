@@ -250,14 +250,7 @@ npm run dev
 
 ### 4. Log In
 
-Default credentials (created automatically on first run):
-
-| Role | Username | Password |
-|------|----------|----------|
-| **Admin** | `admin` | `admin123` |
-| **Analyst** | `analyst` | `analyst123` |
-
-> ⚠️ **Change default passwords immediately in any non-demo environment.**
+The initial super-admin account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `backend/.env` (or your deployment environment) when the database has no matching user. Copy `backend/.env.example` to `backend/.env` and set these values locally. The `.env` file is ignored by Git; never commit it. Existing accounts are not overwritten.
 
 ### 5. Generate Your First Alerts
 

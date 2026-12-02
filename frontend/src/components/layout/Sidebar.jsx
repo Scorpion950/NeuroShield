@@ -3,9 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { useAlerts } from '../../context/AlertContext';
 import {
   LayoutDashboard, Bell, BarChart3, Globe2, BrainCircuit,
-  History, KeyRound, Settings2, ShieldCheck, PanelLeftClose, PanelLeftOpen,
+  History, KeyRound, Settings2, PanelLeftClose, PanelLeftOpen,
   Ban, Landmark, X, RadioTower,
 } from 'lucide-react';
+import { BrandMark } from '../brand/BrandLogo';
 
 const NAV_GROUPS = [
   { label: 'Overview', items: [
@@ -36,8 +37,8 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
         aria-label="Primary navigation">
         <div className="sidebar-logo">
           <NavLink className="brand-link" to="/dashboard" aria-label="NeuroShield dashboard" onClick={onClose}>
-            <span className="brand-symbol"><ShieldCheck size={21} strokeWidth={2} aria-hidden="true" /></span>
-            {!collapsed && <span className="brand-copy"><strong>neuro<span>shield</span></strong><small>SECURITY OPERATIONS</small></span>}
+            <span className="brand-symbol"><BrandMark variant="app-icon" size={38} /></span>
+            {!collapsed && <span className="brand-copy"><strong>Neuro<span>Shield</span></strong><small>SECURITY OPERATIONS</small></span>}
           </NavLink>
           <button className="mobile-close icon-control" onClick={onClose} aria-label="Close navigation"><X size={20} /></button>
         </div>

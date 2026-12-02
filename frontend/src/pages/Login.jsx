@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, LockKeyhole, UserRound, ArrowRight, Loader2, Eye, EyeOff, Activity, ScanSearch, BarChart3, ShieldAlert, Check } from 'lucide-react';
+import { LockKeyhole, UserRound, ArrowRight, Loader2, Eye, EyeOff, Activity, ScanSearch, BarChart3, ShieldAlert, Check } from 'lucide-react';
+import { BrandMark } from '../components/brand/BrandLogo';
 import toast from 'react-hot-toast';
 
 const FEATURES = [
@@ -42,7 +43,7 @@ export default function Login() {
     <div className="auth-shell">
       <aside className="auth-story">
         <div className="auth-story-inner">
-          <div className="auth-brand"><span className="brand-symbol"><ShieldCheck size={24} strokeWidth={2}/></span><span className="brand-copy"><strong>neuro<span>shield</span></strong><small>SECURITY OPERATIONS</small></span></div>
+          <div className="auth-brand"><span className="brand-symbol"><BrandMark variant="app-icon" size={44} /></span><span className="brand-copy"><strong>Neuro<span>Shield</span></strong><small>SECURITY OPERATIONS</small></span></div>
           <div className="auth-story-copy">
             <div className="eyebrow"><span className="eyebrow-line" />YOUR SECURITY COMMAND CENTER</div>
             <h1>Monitor application<br/><span>security events.</span></h1>
@@ -58,7 +59,7 @@ export default function Login() {
       </aside>
 
       <main className="auth-main">
-        <div className="auth-mobile-brand"><span className="brand-symbol"><ShieldCheck size={22}/></span><span className="brand-copy"><strong>neuro<span>shield</span></strong><small>SECURITY OPERATIONS</small></span></div>
+        <div className="auth-mobile-brand"><span className="brand-symbol"><BrandMark variant="app-icon" size={38} /></span><span className="brand-copy"><strong>Neuro<span>Shield</span></strong><small>SECURITY OPERATIONS</small></span></div>
         <div className="auth-form-container">
           <Link to="/" className="auth-home-link">← Back to NeuroShield</Link>
           <div className="auth-welcome-icon"><LockKeyhole size={25} strokeWidth={1.8}/></div>

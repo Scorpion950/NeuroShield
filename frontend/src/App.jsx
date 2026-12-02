@@ -6,6 +6,7 @@ import { AlertProvider } from './context/AlertContext';
 
 import Sidebar from './components/layout/Sidebar';
 import Navbar from './components/layout/Navbar';
+import { BrandMark } from './components/brand/BrandLogo';
 
 import Login from './pages/Login';
 import Home from './pages/Home';
@@ -52,7 +53,8 @@ const ProtectedRoute = ({ children }) => {
       background: 'var(--bg-primary)', color: 'var(--accent-blue)',
       flexDirection: 'column', gap: '1rem'
     }}>
-      <div style={{ width: 40, height: 40, border: '3px solid rgba(59,130,246,0.2)', borderTop: '3px solid var(--accent-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+      <BrandMark variant="app-icon" size={46} />
+      <div style={{ width: 32, height: 32, border: '2px solid rgba(158,188,233,0.2)', borderTop: '2px solid var(--accent-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
       <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Loading NeuroShield...</span>
     </div>
   );

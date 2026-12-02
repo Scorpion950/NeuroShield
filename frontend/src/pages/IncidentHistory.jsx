@@ -236,7 +236,7 @@ export default function IncidentHistory() {
 
       {/* Filters */}
       <div className="filters-bar" style={{ marginBottom: '1.25rem' }}>
-        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 200 }}>
+        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 0 }}>
           <Search size={15} className="input-icon" />
           <input
             className="input"
@@ -325,117 +325,175 @@ export default function IncidentHistory() {
             <p>{hasFilters ? 'No incidents match your current filters.' : 'Create an incident from an alert or using New Incident.'}</p>
           </div>
         ) : (
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Incident</th>
-                  <th>Severity</th>
-                  <th>Status</th>
-                  <th>Created</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {incidents.map((incident) => {
-                  const sev = SEV_COLORS[incident.severity] || SEV_COLORS.low;
-                  const stat = STATUS_MAP[incident.status] || STATUS_MAP.open;
-                  const StatIcon = stat.icon;
-                  const createdDate = parseTimestampSafe(incident.created_at);
+          <>
+            <div className="desktop-table-wrap table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Incident</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incidents.map((incident) => {
+                    const sev = SEV_COLORS[incident.severity] || SEV_COLORS.low;
+                    const stat = STATUS_MAP[incident.status] || STATUS_MAP.open;
+                    const StatIcon = stat.icon;
+                    const createdDate = parseTimestampSafe(incident.created_at);
 
-                  return (
-                    <tr key={incident.id}>
-                      <td>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem', marginBottom: '0.2rem' }}>
-                          {incident.title}
-                        </div>
-                        {incident.description && (
-                          <div
+                    return (
+                      <tr key={incident.id}>
+                        <td>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem', marginBottom: '0.2rem' }}>
+                            {incident.title}
+                          </div>
+                          {incident.description && (
+                            <div
+                              style={{
+                                fontSize: '0.78rem',
+                                color: 'var(--text-muted)',
+                                maxWidth: 400,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {incident.description}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span
                             style={{
-                              fontSize: '0.78rem',
-                              color: 'var(--text-muted)',
-                              maxWidth: 400,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '0.2rem 0.6rem',
+                              background: sev.bg,
+                              border: `1px solid ${sev.border}`,
+                              borderRadius: 6,
+                              color: sev.color,
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              letterSpacing: '0.03em',
+                              textTransform: 'uppercase',
                             }}
                           >
-                            {incident.description}
+                            {incident.severity}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              padding: '0.2rem 0.65rem',
+                              background: stat.bg,
+                              border: `1px solid ${stat.border}`,
+                              borderRadius: 6,
+                              color: stat.color,
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                            }}
+                          >
+                            <StatIcon size={11} />
+                            {stat.label}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                            <Clock size={12} />
+                            {createdDate ? formatDistanceToNow(createdDate, { addSuffix: true }) : '—'}
                           </div>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '0.2rem 0.6rem',
-                            background: sev.bg,
-                            border: `1px solid ${sev.border}`,
-                            borderRadius: 6,
-                            color: sev.color,
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            letterSpacing: '0.03em',
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          {incident.severity}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.2rem 0.65rem',
-                            background: stat.bg,
-                            border: `1px solid ${stat.border}`,
-                            borderRadius: 6,
-                            color: stat.color,
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                          }}
-                        >
-                          <StatIcon size={11} />
-                          {stat.label}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          <Clock size={12} />
-                          {createdDate ? formatDistanceToNow(createdDate, { addSuffix: true }) : '—'}
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            style={{ fontSize: '0.78rem' }}
-                            onClick={() => openDetailModal(incident)}
-                            aria-label={`View and update incident ${incident.title}`}
-                          >
-                            <Eye size={12} />
-                            Inspect
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-icon btn-sm"
-                            aria-label={`Delete incident ${incident.title}`}
-                            onClick={() => setDeleteTarget(incident)}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              style={{ fontSize: '0.78rem' }}
+                              onClick={() => openDetailModal(incident)}
+                              aria-label={`View and update incident ${incident.title}`}
+                            >
+                              <Eye size={12} />
+                              Inspect
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-icon btn-sm"
+                              aria-label={`Delete incident ${incident.title}`}
+                              onClick={() => setDeleteTarget(incident)}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mobile-record-list">
+              {incidents.map((incident) => {
+                const sev = SEV_COLORS[incident.severity] || SEV_COLORS.low;
+                const stat = STATUS_MAP[incident.status] || STATUS_MAP.open;
+                const StatIcon = stat.icon;
+                const createdDate = parseTimestampSafe(incident.created_at);
+
+                return (
+                  <article key={incident.id} className="mobile-record-card">
+                    <div className="mobile-record-head">
+                      <strong style={{ color: 'var(--text-bright)', fontSize: '0.9rem' }}>{incident.title}</strong>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '0.18rem 0.55rem',
+                          background: sev.bg,
+                          border: `1px solid ${sev.border}`,
+                          borderRadius: 5,
+                          color: sev.color,
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {incident.severity}
+                      </span>
+                    </div>
+                    {incident.description && (
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>{incident.description}</p>
+                    )}
+                    <div className="mobile-record-meta">
+                      <span style={{ color: stat.color, display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                        <StatIcon size={11} />
+                        {stat.label}
+                      </span>
+                      <span>{createdDate ? formatDistanceToNow(createdDate, { addSuffix: true }) : '—'}</span>
+                    </div>
+                    <div className="mobile-record-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openDetailModal(incident)}>
+                        <Eye size={13} /> Inspect
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        aria-label={`Delete incident ${incident.title}`}
+                        onClick={() => setDeleteTarget(incident)}
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

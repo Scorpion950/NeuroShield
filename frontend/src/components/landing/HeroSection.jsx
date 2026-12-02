@@ -1,15 +1,20 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import ParticleWaveBackground from './ParticleWaveBackground';
 import RotatingGlobe from './RotatingGlobe';
 
-export default function HeroSection({ ctaPath, isAuthenticated }) {
+export default function HeroSection({ ctaPath }) {
   const heroRef = useRef(null);
 
   return (
     <section ref={heroRef} className="ns-hero">
+      <ParticleWaveBackground pointerSourceRef={heroRef} />
+
       <div className="ns-hero-globe-wrap" aria-hidden="true">
-        <RotatingGlobe pointerSourceRef={heroRef} />
+        <div className="ns-hero-globe-mask">
+          <RotatingGlobe pointerSourceRef={heroRef} />
+        </div>
       </div>
 
       <div className="ns-inner ns-hero-inner">
@@ -20,7 +25,7 @@ export default function HeroSection({ ctaPath, isAuthenticated }) {
           </p>
           <div className="ns-actions">
             <Link className="ns-primary" to={ctaPath}>
-              {isAuthenticated ? 'Open console' : 'Get started'}
+              Open console
               <ArrowUpRight size={17} aria-hidden="true" />
             </Link>
             <a className="ns-secondary-btn" href="#platform">

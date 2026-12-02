@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -95,20 +95,39 @@ const ProtectedRoute = ({ children }) => {
 const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef(null);
   const { pathname } = useLocation();
 
   useEffect(() => {
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [pathname]);
 
+  const handleCloseDrawer = useCallback((restoreFocus = false) => {
+    setMobileOpen(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() => menuButtonRef.current?.focus());
+    }
+  }, []);
+
   useEffect(() => {
     if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+      if (event.key === 'Escape') handleCloseDrawer(true);
+    };
+    const closeOnDesktop = () => {
+      if (window.innerWidth > 700) setMobileOpen(false);
     };
     document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [mobileOpen]);
+    window.addEventListener('resize', closeOnDesktop);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', closeOnDesktop);
+    };
+  }, [mobileOpen, handleCloseDrawer]);
 
   return (
     <div className="app-layout">
@@ -118,11 +137,11 @@ const DashboardLayout = () => {
       <Sidebar
         collapsed={collapsed && !mobileOpen}
         mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
+        onClose={() => handleCloseDrawer(true)}
         onToggle={() => setCollapsed((c) => !c)}
       />
       <div className={`main-content ${collapsed ? 'sidebar-collapsed' : ''}`}>
-        <Navbar onOpenMenu={() => setMobileOpen(true)} />
+        <Navbar onOpenMenu={() => setMobileOpen(true)} menuButtonRef={menuButtonRef} />
         <main id="main-content" className="page-wrapper" tabIndex={-1}>
           <PageErrorBoundary key={pathname}>
             <Suspense
@@ -154,7 +173,7 @@ export default function App() {
           <Toaster
             position="top-right"
             toastOptions={{
-              style: { background: '#181c24', color: '#e4e7ec', border: '1px solid #323946', fontSize: '0.84rem' },
+              style: { background: '#1A1D22', color: '#F1F3F5', border: '1px solid #292D34', fontSize: '0.84rem' },
             }}
           />
           <Routes>

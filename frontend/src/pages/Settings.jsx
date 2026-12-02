@@ -21,7 +21,7 @@ function SectionCard({ icon: Icon, iconColor, title, children }) {
             width: 36,
             height: 36,
             borderRadius: 8,
-            background: 'var(--accent-blue-dim)',
+            background: 'var(--bg-secondary)',
             border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
@@ -76,7 +76,7 @@ function Toggle({ checked, onChange, label, disabled }) {
           width: 20,
           height: 20,
           borderRadius: '50%',
-          background: checked ? '#0d1b30' : '#ffffff',
+          background: checked ? '#f1f3f5' : '#ffffff',
           transition: 'left 0.2s',
         }}
       />

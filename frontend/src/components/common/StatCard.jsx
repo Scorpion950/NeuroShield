@@ -3,20 +3,20 @@ import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 export default function StatCard({ title, value, icon: Icon, color = 'blue', change, suffix = '', loading }) {
   const colorMap = {
-    critical: { bg: 'var(--critical-dim)', color: 'var(--critical)' },
-    blue: { bg: 'var(--accent-blue-dim)', color: 'var(--accent-blue)' },
-    green: { bg: 'var(--low-dim)', color: 'var(--accent-green)' },
-    purple: { bg: 'rgba(182, 177, 239, 0.14)', color: '#b6b1ef' },
-    orange: { bg: 'var(--high-dim)', color: 'var(--high)' },
+    critical: 'var(--critical)',
+    blue: 'var(--accent-blue)',
+    green: 'var(--accent-green)',
+    purple: 'var(--accent-purple)',
+    orange: 'var(--high)',
   };
-  const c = colorMap[color] || colorMap.blue;
+  const iconColor = colorMap[color] || 'var(--text-secondary)';
 
   return (
-    <div className={`card stat-card ${color}`}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1rem', gap: '0.75rem' }}>
+    <div className="card stat-card">
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.85rem', gap: '0.75rem' }}>
         <div style={{ minWidth: 0 }}>
           {loading ? (
-            <div className="skeleton" style={{ width: 80, height: 36, marginBottom: 8 }} />
+            <div className="skeleton" style={{ width: 72, height: 34, marginBottom: 8 }} />
           ) : (
             <div className="stat-value">
               {value}
@@ -25,8 +25,8 @@ export default function StatCard({ title, value, icon: Icon, color = 'blue', cha
           )}
           <div className="stat-label">{title}</div>
         </div>
-        <div className="stat-icon" style={{ background: c.bg, flexShrink: 0 }}>
-          {Icon && <Icon size={21} color={c.color} aria-hidden="true" />}
+        <div className="stat-icon" style={{ flexShrink: 0 }}>
+          {Icon && <Icon size={18} color={iconColor} aria-hidden="true" />}
         </div>
       </div>
       {change !== undefined && (

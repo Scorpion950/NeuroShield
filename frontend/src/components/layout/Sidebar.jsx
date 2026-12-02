@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAlerts } from '../../context/AlertContext';
 import {
@@ -15,9 +15,9 @@ import {
   Ban,
   Landmark,
   X,
-  RadioTower,
 } from 'lucide-react';
 import BrandLogo from '../brand/BrandLogo';
+import LiveFeedStatus from '../common/LiveFeedStatus';
 
 const NAV_GROUPS = [
   {
@@ -48,16 +48,25 @@ const NAV_GROUPS = [
 ];
 
 const TELEMETRY_LABELS = {
-  connected: 'Live feed connected',
-  connecting: 'Connecting to feed…',
-  reconnecting: 'Reconnecting to feed…',
-  failed: 'Connection failed',
-  disconnected: 'Feed disconnected',
+  connected: 'Stream active',
+  connecting: 'Connecting…',
+  reconnecting: 'Reconnecting…',
+  failed: 'Stream failed',
+  disconnected: 'Offline',
 };
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
   const { liveAlerts, connectionState } = useAlerts();
   const activeCount = liveAlerts.filter((a) => a.status === 'active' || !a.status).length;
+  const mobileCloseRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const t = setTimeout(() => {
+      mobileCloseRef.current?.focus();
+    }, 30);
+    return () => clearTimeout(t);
+  }, [mobileOpen]);
 
   return (
     <>
@@ -79,6 +88,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
           </NavLink>
           {mobileOpen && (
             <button
+              ref={mobileCloseRef}
               type="button"
               className="mobile-close icon-control"
               onClick={onClose}
@@ -119,14 +129,11 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
         <div className="sidebar-footer">
           {!collapsed && (
             <div className="sidebar-connection">
-              <span className="connection-icon">
-                <RadioTower size={15} aria-hidden="true" />
-              </span>
+              <LiveFeedStatus state={connectionState} indicatorOnly />
               <span>
-                <strong>System telemetry</strong>
-                <small>{TELEMETRY_LABELS[connectionState] || 'Feed disconnected'}</small>
+                <strong>Event stream</strong>
+                <small>{TELEMETRY_LABELS[connectionState] || 'Offline'}</small>
               </span>
-              <span className={`connection-light ${connectionState === 'connected' ? 'online' : connectionState === 'reconnecting' || connectionState === 'connecting' ? 'reconnecting' : ''}`} />
             </div>
           )}
           <button

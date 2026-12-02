@@ -6,9 +6,6 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
-  Ban,
-  BarChart3,
-  Bell,
   Database,
   Globe,
   KeyRound,
@@ -23,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from '../components/brand/BrandLogo';
 import HeroSection from '../components/landing/HeroSection';
+import InteractiveConsolePreview from '../components/landing/InteractiveConsolePreview';
 import SecurityOrbit from '../components/landing/SecurityOrbit';
 import ScrollReveal from '../components/landing/ScrollReveal';
 import EclipseAnimation from '../components/landing/EclipseAnimation';
@@ -73,13 +71,6 @@ const WORKFLOWS = [
   },
 ];
 
-const PREVIEW_ROWS = [
-  { severity: 'Critical', rule: 'Privilege Escalation', app: 'Customer Portal API', status: 'Active' },
-  { severity: 'High', rule: 'SQL Injection Attempt', app: 'Checkout Service', status: 'Investigating' },
-  { severity: 'High', rule: 'Brute Force Login', app: 'MiniBank Lab', status: 'Blocked IP' },
-  { severity: 'Medium', rule: 'Excessive Request Rate', app: 'Public Gateway', status: 'Resolved' },
-];
-
 const QUESTIONS = [
   [
     'What does NeuroShield monitor?',
@@ -121,6 +112,8 @@ export default function Home() {
   const [slide, setSlide] = useState(0);
   const slideRef = useRef(0);
   const railRef = useRef(null);
+  const menuBtnRef = useRef(null);
+  const drawerCloseRef = useRef(null);
   const programmaticScrollUntilRef = useRef(0);
 
   const ctaPath = isAuthenticated ? '/dashboard' : '/login';
@@ -131,19 +124,40 @@ export default function Home() {
 
   useEffect(() => {
     if (!menuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = setTimeout(() => {
+      drawerCloseRef.current?.focus();
+    }, 30);
+
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        requestAnimationFrame(() => menuBtnRef.current?.focus());
+      }
     };
     const onResize = () => {
-      if (window.innerWidth >= 768) setMenuOpen(false);
+      if (window.innerWidth >= 768) {
+        setMenuOpen(false);
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);
     return () => {
+      clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);
     };
   }, [menuOpen]);
+
+  const closeMobileMenu = (restoreFocus = false) => {
+    setMenuOpen(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() => menuBtnRef.current?.focus());
+    }
+  };
 
   useEffect(() => {
     const sections = ['platform', 'workflows', 'integration', 'faq']
@@ -170,7 +184,10 @@ export default function Home() {
   const getStopOffset = (rail, index) => {
     const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
     if (WORKFLOWS.length <= 1 || maxScroll === 0) return 0;
-    return Math.round((index / (WORKFLOWS.length - 1)) * maxScroll);
+    const cards = rail.querySelectorAll('.ns-case');
+    const card = cards[index];
+    if (!card) return Math.round((index / (WORKFLOWS.length - 1)) * maxScroll);
+    return Math.min(maxScroll, Math.max(0, card.offsetLeft));
   };
 
   const stepSlide = (delta) => {
@@ -181,7 +198,7 @@ export default function Home() {
     if (!rail) return;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    programmaticScrollUntilRef.current = performance.now() + (reduced ? 50 : 550);
+    programmaticScrollUntilRef.current = performance.now() + (reduced ? 60 : 560);
     rail.scrollTo({
       left: getStopOffset(rail, next),
       behavior: reduced ? 'auto' : 'smooth',
@@ -225,6 +242,13 @@ export default function Home() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const navItems = [
+    ['platform', 'Platform'],
+    ['workflows', 'Workflows'],
+    ['integration', 'Integration'],
+    ['faq', 'FAQ'],
+  ];
+
   return (
     <div className="ns-home">
       <a className="ns-skip" href="#home-main">
@@ -233,53 +257,100 @@ export default function Home() {
 
       <header className="ns-header">
         <div className="ns-nav">
-          <Link className="ns-brand" to="/" aria-label="NeuroShield home" onClick={() => setMenuOpen(false)}>
+          <Link className="ns-brand" to="/" aria-label="NeuroShield home" onClick={() => closeMobileMenu(false)}>
             <BrandLogo variant="wordmark" theme="light" size={30} />
           </Link>
 
-          <nav
-            id="public-nav-links"
-            className={`ns-navlinks ${menuOpen ? 'open' : ''}`.trim()}
-            aria-label="Primary navigation"
-          >
+          <nav className="ns-nav-center" aria-label="Primary navigation">
             <div className="ns-nav-items">
-              {[
-                ['platform', 'Platform'],
-                ['workflows', 'Workflows'],
-                ['integration', 'Integration'],
-                ['faq', 'FAQ'],
-              ].map(([id, label]) => (
+              {navItems.map(([id, label]) => (
                 <a
                   key={id}
                   href={`#${id}`}
                   className={activeSection === id ? 'is-active' : undefined}
-                  onClick={() => {
-                    setActiveSection(id);
-                    setMenuOpen(false);
-                  }}
+                  onClick={() => setActiveSection(id)}
                 >
                   {label}
                 </a>
               ))}
             </div>
-            <Link to={ctaPath} className="ns-nav-cta" onClick={() => setMenuOpen(false)}>
+          </nav>
+
+          <div className="ns-nav-right">
+            <Link to={ctaPath} className="ns-nav-cta">
               {isAuthenticated ? 'Console' : 'Sign in'}
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
-          </nav>
 
-          <button
-            type="button"
-            className="ns-menu"
-            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={menuOpen}
-            aria-controls="public-nav-links"
-            onClick={() => setMenuOpen((prev) => !prev)}
-          >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="ns-menu"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+              aria-controls="public-mobile-drawer"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
       </header>
+
+      {menuOpen && (
+        <div
+          className="ns-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => closeMobileMenu(true)}
+        />
+      )}
+
+      <nav
+        id="public-mobile-drawer"
+        className={`ns-mobile-drawer ${menuOpen ? 'open' : ''}`.trim()}
+        aria-label="Mobile navigation"
+        aria-hidden={!menuOpen}
+      >
+        <div className="ns-mobile-drawer-head">
+          <BrandLogo variant="wordmark" theme="light" size={26} />
+          <button
+            ref={drawerCloseRef}
+            type="button"
+            className="ns-mobile-close"
+            onClick={() => closeMobileMenu(true)}
+            aria-label="Close navigation menu"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="ns-mobile-links">
+          {navItems.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              tabIndex={menuOpen ? 0 : -1}
+              className={activeSection === id ? 'is-active' : undefined}
+              onClick={() => {
+                setActiveSection(id);
+                closeMobileMenu(false);
+              }}
+            >
+              {label}
+            </a>
+          ))}
+        </div>
+
+        <Link
+          to={ctaPath}
+          tabIndex={menuOpen ? 0 : -1}
+          className="ns-nav-cta ns-mobile-cta"
+          onClick={() => closeMobileMenu(false)}
+        >
+          {isAuthenticated ? 'Open console' : 'Sign in to console'}
+          <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </nav>
 
       <main id="home-main">
         {/* Top Hero + Independent Rotating Wireframe Globe */}
@@ -315,64 +386,9 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Restrained Console Structure Preview */}
-            <ScrollReveal className="ns-preview-shell" delay={90}>
-              <div className="ns-preview-bar">
-                <span className="ns-preview-title">
-                  <BrandLogo variant="mark" theme="dark" size={20} />
-                  <span>Operations console preview</span>
-                </span>
-                <span className="ns-preview-meta">Owner-authenticated workspace</span>
-              </div>
-
-              <div className="ns-preview-body">
-                <div className="ns-preview-sidebar" aria-hidden="true">
-                  <div className="ns-preview-nav active">
-                    <BarChart3 size={14} /> Dashboard
-                  </div>
-                  <div className="ns-preview-nav">
-                    <Bell size={14} /> Live alerts
-                  </div>
-                  <div className="ns-preview-nav">
-                    <ScanSearch size={14} /> Threat analytics
-                  </div>
-                  <div className="ns-preview-nav">
-                    <KeyRound size={14} /> API keys
-                  </div>
-                  <div className="ns-preview-nav">
-                    <Ban size={14} /> Blocked IPs
-                  </div>
-                </div>
-
-                <div className="ns-preview-table-wrap">
-                  <div className="ns-preview-table-head">
-                    <span>Alert rules &amp; triage workflow</span>
-                    <span>SSE live stream</span>
-                  </div>
-                  <table className="ns-preview-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Severity</th>
-                        <th scope="col">Detection Rule</th>
-                        <th scope="col">Application</th>
-                        <th scope="col">State</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {PREVIEW_ROWS.map((row) => (
-                        <tr key={row.rule}>
-                          <td>
-                            <span className={`ns-sev ns-sev-${row.severity.toLowerCase()}`}>{row.severity}</span>
-                          </td>
-                          <td>{row.rule}</td>
-                          <td className="ns-preview-muted">{row.app}</td>
-                          <td className="ns-preview-status">{row.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+            {/* Interactive Operations Console Demonstration */}
+            <ScrollReveal className="ns-preview-wrap" delay={90}>
+              <InteractiveConsolePreview />
             </ScrollReveal>
           </div>
         </section>

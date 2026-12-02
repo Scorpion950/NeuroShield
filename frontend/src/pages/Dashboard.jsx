@@ -25,25 +25,15 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const STATUS_BADGE = {
-  connected: { label: 'Live feed connected', dot: 'green', color: 'var(--accent-green)' },
-  connecting: { label: 'Connecting to feed…', dot: 'yellow', color: 'var(--medium)' },
-  reconnecting: { label: 'Reconnecting…', dot: 'yellow', color: 'var(--medium)' },
-  disconnected: { label: 'Feed disconnected', dot: 'red', color: 'var(--critical)' },
-  failed: { label: 'Live feed failed', dot: 'red', color: 'var(--critical)' },
-};
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const {
     liveAlerts,
-    connectionState,
     alertVersion,
     syncAlertStatus,
     removeLiveAlert,
     isRecentlyDeleted,
-    reconnect,
   } = useAlerts();
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
@@ -144,8 +134,6 @@ export default function Dashboard() {
     }
   };
 
-  const connStatus = STATUS_BADGE[connectionState] || STATUS_BADGE.disconnected;
-
   return (
     <div>
       <div className="page-header">
@@ -156,30 +144,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontSize: '0.79rem',
-              color: connStatus.color,
-            }}
-            role="status"
-          >
-            <span className={`pulse-dot ${connStatus.dot}`} />
-            <span>{connStatus.label}</span>
-            {(connectionState === 'failed' || connectionState === 'disconnected') && (
-              <button
-                type="button"
-                className="text-action"
-                onClick={reconnect}
-                style={{ textDecoration: 'underline', marginLeft: 4 }}
-              >
-                Retry
-              </button>
-            )}
-          </div>
+        <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
             Refresh
@@ -301,11 +266,39 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Quick Navigation Strip */}
+      <div className="metric-strip" style={{ marginBottom: '1rem' }}>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Operations</span>
+          <button type="button" className="text-action" style={{ textAlign: 'left', color: 'var(--text-bright)', fontWeight: 600, fontSize: '0.86rem' }} onClick={() => navigate('/applications')}>
+            Manage Applications →
+          </button>
+        </div>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Blocklist</span>
+          <button type="button" className="text-action" style={{ textAlign: 'left', color: 'var(--text-bright)', fontWeight: 600, fontSize: '0.86rem' }} onClick={() => navigate('/blocked-ips')}>
+            Blocked IP Records →
+          </button>
+        </div>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Credentials</span>
+          <button type="button" className="text-action" style={{ textAlign: 'left', color: 'var(--text-bright)', fontWeight: 600, fontSize: '0.86rem' }} onClick={() => navigate('/apikeys')}>
+            API Ingestion Keys →
+          </button>
+        </div>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Simulation</span>
+          <button type="button" className="text-action" style={{ textAlign: 'left', color: 'var(--text-bright)', fontWeight: 600, fontSize: '0.86rem' }} onClick={() => navigate('/minibank')}>
+            Open MiniBank Lab →
+          </button>
+        </div>
+      </div>
+
       {/* Live Threat Feed */}
       <div className="card">
         <div className="card-header">
           <span className="card-title">
-            <span className={`pulse-dot ${connStatus.dot}`} />
+            <Activity size={16} />
             Recent &amp; Live Alerts
           </span>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>

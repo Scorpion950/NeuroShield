@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAlerts } from '../../context/AlertContext';
-import { Bell, Wifi, WifiOff, RefreshCw, LogOut, ChevronDown, Menu, X, ShieldCheck } from 'lucide-react';
+import { Bell, LogOut, ChevronDown, Menu, X, ShieldCheck, Settings2 } from 'lucide-react';
+import LiveFeedStatus from '../common/LiveFeedStatus';
 import toast from 'react-hot-toast';
 
 const LABELS = {
@@ -18,14 +19,6 @@ const LABELS = {
   '/settings': 'Settings',
 };
 
-const CONNECTION_META = {
-  connected: { label: 'Live feed connected', tone: 'connected', icon: Wifi },
-  connecting: { label: 'Connecting…', tone: 'reconnecting', icon: RefreshCw },
-  reconnecting: { label: 'Reconnecting…', tone: 'reconnecting', icon: RefreshCw },
-  disconnected: { label: 'Disconnected', tone: 'offline', icon: WifiOff },
-  failed: { label: 'Feed failed', tone: 'failed', icon: WifiOff },
-};
-
 function timeAgo(value) {
   if (!value || Number.isNaN(new Date(value).getTime())) return 'Recently';
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -38,7 +31,7 @@ function timeAgo(value) {
     : `${Math.floor(minutes / 1440)}d ago`;
 }
 
-export default function Navbar({ onOpenMenu }) {
+export default function Navbar({ onOpenMenu, menuButtonRef }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -51,9 +44,6 @@ export default function Navbar({ onOpenMenu }) {
   const activeNotifications = liveAlerts.filter((a) => a.status === 'active' || !a.status);
   const unreadCount = activeNotifications.length;
   const initials = user?.username?.slice(0, 2).toUpperCase() || 'NS';
-
-  const connInfo = CONNECTION_META[connectionState] || CONNECTION_META.disconnected;
-  const ConnIcon = connInfo.icon;
 
   useEffect(() => {
     const closeOutside = (event) => {
@@ -90,13 +80,14 @@ export default function Navbar({ onOpenMenu }) {
     <header className="navbar">
       <div className="navbar-left">
         <button
+          ref={menuButtonRef}
           type="button"
           className="mobile-menu icon-control"
           onClick={onOpenMenu}
           aria-label="Open navigation menu"
           aria-controls="primary-sidebar"
         >
-          <Menu size={21} />
+          <Menu size={20} />
         </button>
         <div className="navbar-breadcrumb">
           <span className="breadcrumb-root">Workspace</span>
@@ -106,20 +97,7 @@ export default function Navbar({ onOpenMenu }) {
       </div>
 
       <div className="navbar-right">
-        <div className={`topbar-connection ${connInfo.tone}`} role="status" aria-live="polite">
-          <ConnIcon size={15} className={connectionState === 'reconnecting' || connectionState === 'connecting' ? 'animate-spin' : ''} />
-          <span>{connInfo.label}</span>
-          {(connectionState === 'failed' || connectionState === 'disconnected') && (
-            <button
-              type="button"
-              className="text-action"
-              onClick={reconnect}
-              style={{ marginLeft: 4, textDecoration: 'underline', fontSize: '0.75rem' }}
-            >
-              Retry
-            </button>
-          )}
-        </div>
+        <LiveFeedStatus state={connectionState} onReconnect={reconnect} compactOnMobile />
 
         <span className="navbar-divider" aria-hidden="true" />
 
@@ -210,20 +188,23 @@ export default function Navbar({ onOpenMenu }) {
           </button>
 
           {showProfile && (
-            <div id="profile-menu" className="dropdown-panel profile-panel">
+            <div id="profile-menu" className="dropdown-panel profile-panel" role="menu" aria-label="Account menu">
               <div className="profile-info">
-                <strong>{user?.username || 'Owner'}</strong>
-                <span>{user?.role === 'super_admin' ? 'Owner · Super Admin' : user?.role || 'Owner'}</span>
+                <div className="profile-info-row">
+                  <span className="avatar">{initials}</span>
+                  <div>
+                    <strong>{user?.username || 'Owner'}</strong>
+                    <span>{user?.role === 'super_admin' ? 'Owner · Super Admin' : user?.role || 'Owner'}</span>
+                  </div>
+                </div>
               </div>
-              <Link to="/" className="profile-signout" onClick={() => setShowProfile(false)}>
-                Public website
+              <Link to="/settings" className="profile-item" role="menuitem" onClick={() => setShowProfile(false)}>
+                <Settings2 size={16} aria-hidden="true" />
+                <span>Settings</span>
               </Link>
-              <Link to="/settings" className="profile-signout" onClick={() => setShowProfile(false)}>
-                Settings
-              </Link>
-              <button type="button" className="profile-signout" onClick={handleLogout}>
-                <LogOut size={17} />
-                Sign out
+              <button type="button" className="profile-item profile-item-danger" role="menuitem" onClick={handleLogout}>
+                <LogOut size={16} aria-hidden="true" />
+                <span>Sign out</span>
               </button>
             </div>
           )}

@@ -292,7 +292,7 @@ export default function MiniBank() {
 
       {simNotice}
 
-      <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '1.25rem', background: 'var(--bg-card)', borderRadius: 8, padding: 4, border: '1px solid var(--border)', width: 'fit-content' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', marginBottom: '1.25rem', background: 'var(--bg-card)', borderRadius: 8, padding: 4, border: '1px solid var(--border)', width: 'fit-content', maxWidth: '100%' }}>
         {['dashboard', 'transfer', 'simulate'].map((t) => (
           <button
             type="button"
@@ -305,8 +305,8 @@ export default function MiniBank() {
               fontSize: '0.82rem',
               fontWeight: 600,
               textTransform: 'capitalize',
-              background: tab === t ? 'var(--accent-blue)' : 'transparent',
-              color: tab === t ? '#142947' : 'var(--text-secondary)',
+              background: tab === t ? 'var(--navy-cta)' : 'transparent',
+              color: tab === t ? 'var(--text-bright)' : 'var(--text-secondary)',
             }}
           >
             {t}

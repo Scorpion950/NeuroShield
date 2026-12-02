@@ -5,7 +5,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import ErrorBanner from '../components/common/ErrorBanner';
 import { alertsApi, applicationsApi } from '../api/client';
 import { useAlerts } from '../context/AlertContext';
-import { Search, RefreshCw, CheckSquare, Trash2, X, Wifi, WifiOff } from 'lucide-react';
+import { Search, RefreshCw, CheckSquare, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
@@ -22,17 +22,9 @@ const ATTACK_TYPES = [
   'Cross-Site Scripting (XSS)',
 ];
 
-const CONNECTION_LABELS = {
-  connected: { label: 'Live SSE connected', color: 'var(--accent-green)' },
-  connecting: { label: 'Connecting to feed…', color: 'var(--medium)' },
-  reconnecting: { label: 'Reconnecting…', color: 'var(--medium)' },
-  disconnected: { label: 'Feed disconnected', color: 'var(--critical)' },
-  failed: { label: 'Live feed failed', color: 'var(--critical)' },
-};
-
 export default function LiveAlerts() {
   const navigate = useNavigate();
-  const { liveAlerts, connectionState, alertVersion, syncAlertStatus, removeLiveAlert, isRecentlyDeleted, reconnect } = useAlerts();
+  const { liveAlerts, alertVersion, syncAlertStatus, removeLiveAlert, isRecentlyDeleted } = useAlerts();
   const [alerts, setAlerts] = useState([]);
   const [apps, setApps] = useState([]);
   const [total, setTotal] = useState(0);
@@ -225,25 +217,13 @@ export default function LiveAlerts() {
     syncAlertStatus(id, status);
   };
 
-  const connInfo = CONNECTION_LABELS[connectionState] || CONNECTION_LABELS.disconnected;
-
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 style={{ marginBottom: '0.25rem' }}>Live Alerts</h1>
-          <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <span>{total} matching alert(s)</span>
-            <span>•</span>
-            <span style={{ color: connInfo.color, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              {connectionState === 'connected' ? <Wifi size={13} /> : <WifiOff size={13} />}
-              {connInfo.label}
-              {(connectionState === 'failed' || connectionState === 'disconnected') && (
-                <button type="button" className="text-action" onClick={reconnect} style={{ textDecoration: 'underline', marginLeft: 4 }}>
-                  Retry stream
-                </button>
-              )}
-            </span>
+          <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+            {total} matching alert(s)
           </p>
         </div>
 
@@ -262,7 +242,7 @@ export default function LiveAlerts() {
 
       {/* Filters */}
       <div className="filters-bar">
-        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 200 }}>
+        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 0 }}>
           <Search size={15} className="input-icon" />
           <input
             className="input"

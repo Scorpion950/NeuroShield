@@ -88,7 +88,8 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
     const container = containerRef.current;
     if (!container) return undefined;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = mediaQuery.matches;
     const targetPointer = { yaw: 0, pitch: 0 };
     const currentPointer = { yaw: 0, pitch: 0 };
     let yawAngle = 0.45;
@@ -142,11 +143,11 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
     };
 
     renderFrame(yawAngle, BASE_PITCH);
-    if (reducedMotion) return undefined;
+    container.dataset.motionMode = reducedMotion ? 'static' : 'animated';
 
     const pointerTarget = pointerSourceRef?.current || container;
     const handlePointerMove = (e) => {
-      if (e.pointerType === 'touch') return;
+      if (reducedMotion || e.pointerType === 'touch') return;
       const rect = pointerTarget.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
@@ -169,7 +170,7 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
         (entries) => {
           const entry = entries[0];
           inView = Boolean(entry?.isIntersecting);
-          if (inView && !rafId) {
+          if (inView && !reducedMotion && !rafId) {
             lastTime = performance.now();
             rafId = requestAnimationFrame(tick);
           }
@@ -180,7 +181,7 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
     }
 
     const tick = (now) => {
-      if (!inView) {
+      if (!inView || reducedMotion) {
         rafId = 0;
         return;
       }
@@ -200,11 +201,30 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const onMotionChange = (e) => {
+      reducedMotion = e.matches;
+      container.dataset.motionMode = reducedMotion ? 'static' : 'animated';
+      if (reducedMotion) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        renderFrame(0.45, BASE_PITCH);
+      } else if (inView && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    mediaQuery.addEventListener?.('change', onMotionChange);
+
+    if (!reducedMotion) {
+      rafId = requestAnimationFrame(tick);
+    }
 
     return () => {
       cancelAnimationFrame(rafId);
       observer?.disconnect();
+      mediaQuery.removeEventListener?.('change', onMotionChange);
       pointerTarget.removeEventListener('pointermove', handlePointerMove);
       pointerTarget.removeEventListener('pointerleave', handlePointerLeave);
     };
@@ -214,10 +234,10 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
     <div ref={containerRef} className={`ns-globe-stage ${className}`.trim()} aria-hidden="true">
       <svg className="ns-globe-svg" viewBox="0 0 640 640" fill="none">
         <defs>
-          <radialGradient id={`globe-fill-${uid}`} cx="38%" cy="32%" r="68%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.65" />
-            <stop offset="65%" stopColor="#EFF4FA" stopOpacity="0.52" />
-            <stop offset="100%" stopColor="#D7E3F1" stopOpacity="0.44" />
+          <radialGradient id={`globe-fill-${uid}`} cx="42%" cy="28%" r="68%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+            <stop offset="68%" stopColor="#EFF4FA" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#DCE6F3" stopOpacity="0.24" />
           </radialGradient>
         </defs>
 

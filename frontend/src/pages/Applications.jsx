@@ -343,17 +343,18 @@ export default function Applications() {
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                   <div
                     style={{
-                      width: 42,
-                      height: 42,
+                      width: 40,
+                      height: 40,
                       borderRadius: 'var(--radius-sm)',
-                      background: 'var(--accent-blue-dim)',
+                      background: 'var(--bg-secondary)',
+                      border: '1px solid var(--border)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
                     }}
                   >
-                    <Globe size={20} color="var(--accent-blue)" />
+                    <Globe size={18} color="var(--text-secondary)" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0, paddingRight: app.is_internal ? 64 : 0 }}>
                     <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>{app.name}</div>

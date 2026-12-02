@@ -157,25 +157,22 @@ export default function BlockedIPs() {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="three-col" style={{ marginBottom: '1.5rem' }}>
-        {[
-          { label: 'Active Records', value: activeCount, icon: XCircle, color: 'var(--critical)' },
-          { label: 'Displayed Entries', value: blockedIPs.length, icon: Shield, color: 'var(--high)' },
-          { label: 'Inactive / Expired', value: blockedIPs.filter((b) => Number(b.is_active) !== 1).length, icon: CheckCircle, color: 'var(--accent-green)' },
-        ].map((stat) => (
-          <div key={stat.label} className="card" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ padding: '0.5rem', borderRadius: 8, background: 'var(--bg-secondary)' }}>
-              <stat.icon size={18} style={{ color: stat.color }} />
-            </div>
-            <div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                {stat.value}
-              </div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 1 }}>{stat.label}</div>
-            </div>
-          </div>
-        ))}
+      {/* Summary Strip */}
+      <div className="keys-summary" style={{ marginBottom: '1.25rem' }}>
+        <div>
+          <span>Active Records</span>
+          <strong style={{ color: 'var(--critical)' }}>{activeCount}</strong>
+        </div>
+        <div>
+          <span>Displayed Entries</span>
+          <strong>{blockedIPs.length}</strong>
+        </div>
+        <div>
+          <span>Inactive / Expired</span>
+          <strong style={{ color: 'var(--accent-green)' }}>
+            {blockedIPs.filter((b) => Number(b.is_active) !== 1).length}
+          </strong>
+        </div>
       </div>
 
       {/* Add IP Form */}
@@ -258,8 +255,8 @@ export default function BlockedIPs() {
       )}
 
       {/* Search & Filter */}
-      <div style={{ display: 'flex', gap: '0.65rem', marginBottom: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 200 }}>
+      <div className="filters-bar" style={{ marginBottom: '1rem' }}>
+        <div className="input-group" style={{ flex: '1 1 220px', minWidth: 0 }}>
           <Search size={14} className="input-icon" />
           <input
             className="input"
@@ -271,17 +268,19 @@ export default function BlockedIPs() {
             style={{ paddingLeft: '2.25rem' }}
           />
         </div>
-        {['active', 'inactive', 'all'].map((f) => (
-          <button
-            type="button"
-            key={f}
-            className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setFilter(f)}
-            style={{ textTransform: 'capitalize' }}
-          >
-            {f}
-          </button>
-        ))}
+        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+          {['active', 'inactive', 'all'].map((f) => (
+            <button
+              type="button"
+              key={f}
+              className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setFilter(f)}
+              style={{ textTransform: 'capitalize' }}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && (
@@ -290,8 +289,8 @@ export default function BlockedIPs() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="card responsive-scroll-table" style={{ padding: 0, overflowX: 'auto' }}>
+      {/* Records: Desktop Table + Mobile Card List */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {[1, 2, 3].map((i) => (
@@ -307,72 +306,122 @@ export default function BlockedIPs() {
             <p>{search ? 'No entries match your search.' : 'Click "Block IP" to add an IP address to the blocklist.'}</p>
           </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Status</th>
-                <th>IP Address</th>
-                <th>Application</th>
-                <th>Reason</th>
-                <th>Recorded By</th>
-                <th>Recorded</th>
-                <th>Expires</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="desktop-table-wrap responsive-scroll-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>IP Address</th>
+                    <th>Application</th>
+                    <th>Reason</th>
+                    <th>Recorded By</th>
+                    <th>Recorded</th>
+                    <th>Expires</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((entry) => {
+                    const isActive = Number(entry.is_active) === 1;
+                    return (
+                      <tr key={entry.id}>
+                        <td>
+                          <span className={`badge ${isActive ? 'badge-critical' : 'badge-resolved'}`}>
+                            {isActive ? <XCircle size={11} /> : <CheckCircle size={11} />}
+                            {isActive ? 'Blocked' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td>
+                          <code
+                            className="font-mono"
+                            style={{
+                              fontSize: '0.84rem',
+                              fontWeight: 700,
+                              color: isActive ? 'var(--critical)' : 'var(--text-secondary)',
+                            }}
+                          >
+                            {entry.ip_address}
+                          </code>
+                        </td>
+                        <td>{entry.source_app || 'Global'}</td>
+                        <td style={{ maxWidth: 220 }}>{entry.reason || '—'}</td>
+                        <td>
+                          <div className="meta-with-icon" style={{ fontSize: '0.8rem' }}>
+                            <User size={12} />
+                            <span>{entry.blocked_by || 'system'}</span>
+                          </div>
+                        </td>
+                        <td style={{ fontSize: '0.8rem' }}>{timeAgo(entry.created_at)}</td>
+                        <td style={{ fontSize: '0.8rem', color: entry.expires_at ? 'var(--accent-blue)' : 'var(--text-muted)' }}>
+                          {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString() : 'Never'}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          {isActive && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-icon btn-sm"
+                              onClick={() => setUnblockTarget(entry)}
+                              title={`Unblock ${entry.ip_address}`}
+                              aria-label={`Unblock ${entry.ip_address}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mobile-record-list">
               {filtered.map((entry) => {
                 const isActive = Number(entry.is_active) === 1;
                 return (
-                  <tr key={entry.id}>
-                    <td>
-                      <span className={`badge ${isActive ? 'badge-critical' : 'badge-resolved'}`}>
-                        {isActive ? <XCircle size={11} /> : <CheckCircle size={11} />}
-                        {isActive ? 'Blocked' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td>
+                  <article key={entry.id} className="mobile-record-card">
+                    <div className="mobile-record-head">
                       <code
                         className="font-mono"
                         style={{
-                          fontSize: '0.84rem',
+                          fontSize: '0.9rem',
                           fontWeight: 700,
                           color: isActive ? 'var(--critical)' : 'var(--text-secondary)',
                         }}
                       >
                         {entry.ip_address}
                       </code>
-                    </td>
-                    <td>{entry.source_app || 'Global'}</td>
-                    <td style={{ maxWidth: 220 }}>{entry.reason || '—'}</td>
-                    <td>
-                      <div className="meta-with-icon" style={{ fontSize: '0.8rem' }}>
-                        <User size={12} />
-                        <span>{entry.blocked_by || 'system'}</span>
-                      </div>
-                    </td>
-                    <td style={{ fontSize: '0.8rem' }}>{timeAgo(entry.created_at)}</td>
-                    <td style={{ fontSize: '0.8rem', color: entry.expires_at ? 'var(--accent-blue)' : 'var(--text-muted)' }}>
-                      {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString() : 'Never'}
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {isActive && (
+                      <span className={`badge ${isActive ? 'badge-critical' : 'badge-resolved'}`}>
+                        {isActive ? <XCircle size={11} /> : <CheckCircle size={11} />}
+                        {isActive ? 'Blocked' : 'Inactive'}
+                      </span>
+                    </div>
+                    {entry.reason && (
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>{entry.reason}</p>
+                    )}
+                    <div className="mobile-record-meta">
+                      <span>App: {entry.source_app || 'Global'}</span>
+                      <span>By: {entry.blocked_by || 'system'}</span>
+                      <span>{timeAgo(entry.created_at)}</span>
+                      <span>Expires: {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString() : 'Never'}</span>
+                    </div>
+                    {isActive && (
+                      <div className="mobile-record-actions">
                         <button
                           type="button"
-                          className="btn btn-danger btn-icon btn-sm"
+                          className="btn btn-danger btn-sm"
                           onClick={() => setUnblockTarget(entry)}
-                          title={`Unblock ${entry.ip_address}`}
-                          aria-label={`Unblock ${entry.ip_address}`}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={13} /> Unblock IP
                         </button>
-                      )}
-                    </td>
-                  </tr>
+                      </div>
+                    )}
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -412,8 +461,8 @@ export default function BlockedIPs() {
         style={{
           marginTop: '1rem',
           padding: '0.95rem 1.15rem',
-          background: 'var(--accent-blue-dim)',
-          borderColor: 'var(--border-bright)',
+          background: 'var(--bg-secondary)',
+          borderColor: 'var(--border)',
           display: 'flex',
           gap: '0.65rem',
           alignItems: 'flex-start',

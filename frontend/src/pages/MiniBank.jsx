@@ -1,34 +1,63 @@
-import React, { useState } from 'react';
-import { CreditCard, LogIn, LogOut, DollarSign, ArrowRightLeft, AlertTriangle, Zap, Shield, User, Lock, RefreshCw, Globe, ArrowUp, Activity } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  CreditCard,
+  LogIn,
+  LogOut,
+  DollarSign,
+  ArrowRightLeft,
+  AlertTriangle,
+  Zap,
+  Shield,
+  User,
+  Lock,
+  RefreshCw,
+  Globe,
+  ArrowUp,
+  Activity,
+  Play,
+  ArrowUpRight,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../api/client';
+import { minibankApi } from '../api/client';
 
 const SIMS = [
-  { key: 'brute-force',          label: 'Brute Force',          color: 'var(--critical)', icon: Lock, desc: 'Repeated failed logins' },
-  { key: 'sql-injection',        label: 'SQL Injection',         color: 'var(--high)', icon: Shield, desc: 'SQL payloads on endpoints' },
-  { key: 'suspicious-login',     label: 'Suspicious Login',      color: 'var(--medium)', icon: Globe, desc: 'Login from flagged country' },
-  { key: 'api-abuse',            label: 'API Abuse',             color: 'var(--accent-purple)', icon: Zap, desc: 'Rapid automated requests' },
-  { key: 'unauthorized-admin',   label: 'Unauthorized Admin',    color: 'var(--critical)', icon: User, desc: 'Admin path access attempts' },
-  { key: 'privilege-escalation', label: 'Privilege Escalation',  color: 'var(--accent-blue)', icon: ArrowUp, desc: 'Role escalation payloads' },
-  { key: 'abnormal-behavior',    label: 'Abnormal Behavior',     color: 'var(--accent-green)', icon: Activity, desc: 'Multi-IP erratic patterns' },
-  { key: 'all',                  label: 'All Attacks',           color: 'var(--critical)', icon: AlertTriangle, desc: 'Run all scenarios at once' },
-];
-
-const MOCK_TXN = [
-  { id: 'TXN-001', type: 'credit', amount: 5000,  desc: 'Salary Deposit',    date: '2026-05-24' },
-  { id: 'TXN-002', type: 'debit',  amount: 200,   desc: 'Utility Bill',      date: '2026-05-23' },
-  { id: 'TXN-003', type: 'credit', amount: 1500,  desc: 'Freelance Payment', date: '2026-05-22' },
-  { id: 'TXN-004', type: 'debit',  amount: 80,    desc: 'Subscription',      date: '2026-05-21' },
+  { key: 'brute-force', label: 'Brute Force', color: 'var(--critical)', icon: Lock, desc: 'Repeated failed logins' },
+  { key: 'sql-injection', label: 'SQL Injection', color: 'var(--high)', icon: Shield, desc: 'SQL payloads on endpoints' },
+  { key: 'suspicious-login', label: 'Suspicious Login', color: 'var(--medium)', icon: Globe, desc: 'Login from flagged country' },
+  { key: 'api-abuse', label: 'API Abuse', color: '#b6b1ef', icon: Zap, desc: 'Rapid automated requests' },
+  { key: 'unauthorized-admin', label: 'Unauthorized Admin', color: 'var(--critical)', icon: User, desc: 'Admin path access attempts' },
+  { key: 'privilege-escalation', label: 'Privilege Escalation', color: 'var(--accent-blue)', icon: ArrowUp, desc: 'Role escalation payloads' },
+  { key: 'abnormal-behavior', label: 'Abnormal Behavior', color: 'var(--accent-green)', icon: Activity, desc: 'Multi-IP erratic patterns' },
+  { key: 'all', label: 'All Attacks', color: 'var(--critical)', icon: AlertTriangle, desc: 'Run all scenarios sequentially' },
 ];
 
 export default function MiniBank() {
-  const [mbUser, setMbUser]     = useState(null);
-  const [form, setForm]         = useState({ username: '', password: '' });
-  const [logging, setLogging]   = useState(false);
+  const [mbUser, setMbUser] = useState(null);
+  const [form, setForm] = useState({ username: '', password: '' });
+  const [logging, setLogging] = useState(false);
   const [simRunning, setSimRunning] = useState(null);
-  const [tab, setTab]           = useState('dashboard');
+  const [tab, setTab] = useState('dashboard');
+  const [transactions, setTransactions] = useState([]);
+  const [txLoading, setTxLoading] = useState(false);
   const [transferForm, setTransferForm] = useState({ to: '', amount: '', memo: '' });
   const [transferring, setTransferring] = useState(false);
+
+  const loadTransactions = useCallback(async () => {
+    setTxLoading(true);
+    try {
+      const res = await minibankApi.getTransactions();
+      setTransactions(res.transactions || []);
+    } catch {
+      setTransactions([]);
+    } finally {
+      setTxLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mbUser) loadTransactions();
+  }, [mbUser, loadTransactions]);
 
   const handleTransfer = async (event) => {
     event.preventDefault();
@@ -38,11 +67,16 @@ export default function MiniBank() {
     }
     setTransferring(true);
     try {
-      await api.post('/minibank/transfer', { from: mbUser.account, to: transferForm.to.trim(), amount: Number(transferForm.amount), memo: transferForm.memo });
-      toast.success('Demo transfer completed. No real funds moved.');
+      await minibankApi.transfer({
+        from: mbUser.account,
+        to: transferForm.to.trim(),
+        amount: Number(transferForm.amount),
+        memo: transferForm.memo,
+      });
+      toast.success('Simulated transfer completed. No real funds moved.');
       setTransferForm({ to: '', amount: '', memo: '' });
     } catch (err) {
-      toast.error(err.message || 'Demo transfer failed.');
+      toast.error(err.message || 'Simulated transfer rejected.');
     } finally {
       setTransferring(false);
     }
@@ -52,87 +86,143 @@ export default function MiniBank() {
     e.preventDefault();
     setLogging(true);
     try {
-      const data = await api.post('/minibank/auth/login', form);
+      const data = await minibankApi.login(form);
       setMbUser(data.user);
-      toast.success(`Welcome, ${data.user.username}!`);
+      toast.success(`Signed into demo account: ${data.user.username}`);
     } catch (err) {
-      toast.error(err.message || 'Invalid credentials');
+      toast.error(err.message || 'Invalid demo credentials');
     } finally {
       setLogging(false);
     }
   };
 
-  const handleLogout = () => { setMbUser(null); setForm({ username: '', password: '' }); toast('Logged out of MiniBank'); };
+  const handleLogout = async () => {
+    await minibankApi.logout().catch(() => {});
+    setMbUser(null);
+    setTransactions([]);
+    setForm({ username: '', password: '' });
+    toast('Signed out of MiniBank lab');
+  };
 
   const runSim = async (sim) => {
     setSimRunning(sim.key);
     try {
       const defaults = {
-        'brute-force': { attempts: 10, username: 'admin', interval_ms: 200 },
+        'brute-force': { attempts: 10, username: 'admin', interval_ms: 180 },
         'sql-injection': { count: 5 },
         'suspicious-login': { username: 'john.doe', country: 'CN', count: 3 },
         'api-abuse': { requests: 60 },
         'unauthorized-admin': { username: 'john.doe', count: 5 },
         'privilege-escalation': { username: 'bob.wilson' },
         'abnormal-behavior': { username: 'jane.smith', requests: 40 },
-        'all': {}
+        all: {},
       };
-      await api.post(`/minibank/simulate/${sim.key}`, defaults[sim.key] || {});
-      toast.success(`${sim.label} simulation started — watch the Alerts panel!`, { duration: 4000 });
+      await minibankApi.simulate(sim.key, defaults[sim.key] || {});
+      toast.success(`${sim.label} synthetic simulation started`, { duration: 4000 });
     } catch (err) {
-      toast.error(`Failed to run simulation: ${err.message || 'Backend not connected'}`);
+      toast.error(`Simulation failed: ${err.message || 'Backend unavailable'}`);
     } finally {
       setTimeout(() => setSimRunning(null), 1500);
     }
   };
 
+  const simNotice = (
+    <div
+      style={{
+        marginBottom: '1.25rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '0.75rem',
+        flexWrap: 'wrap',
+        padding: '0.85rem 1rem',
+        background: 'var(--medium-dim)',
+        border: '1px solid var(--medium-border)',
+        borderRadius: 'var(--radius-sm)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+        <AlertTriangle size={16} style={{ color: 'var(--medium)', flexShrink: 0 }} />
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-primary)', margin: 0 }}>
+          <strong>Isolated Simulation Environment:</strong> MiniBank uses synthetic demo accounts and emits test security events only. No real bank accounts or funds exist.
+        </p>
+      </div>
+      <Link to="/alerts" className="btn btn-secondary btn-sm">
+        View Live Alerts <ArrowUpRight size={13} />
+      </Link>
+    </div>
+  );
+
   if (!mbUser) {
     return (
       <div className="minibank-page">
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: 16, background: 'linear-gradient(135deg, #22c55e, #16a34a)', marginBottom: '1rem', boxShadow: '0 0 24px rgba(34,197,94,0.4)' }}>
-            <CreditCard size={28} color="white" />
+        <div className="page-header">
+          <div>
+            <div className="console-kicker">LABORATORY / SIMULATION</div>
+            <h1>MiniBank Security Lab</h1>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+              Test NeuroShield detection rules safely with isolated synthetic banking events
+            </p>
           </div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>MiniBank</h1>
-          <p style={{ color: 'var(--text-muted)', marginTop: 6, fontSize: '0.875rem' }}>
-            Simulated banking app — generates realistic attack data for NeuroShield
-          </p>
         </div>
 
+        {simNotice}
+
         <div className="responsive-two" style={{ alignItems: 'start' }}>
-          {/* Login form */}
-          <div className="card" style={{ padding: '1.5rem' }}>
-            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <LogIn size={16} style={{ color: '#22c55e' }} /> Sign In to MiniBank
+          <div className="card">
+            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '1.15rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <LogIn size={16} style={{ color: 'var(--accent-green)' }} /> Sign In to Demo Bank
             </h2>
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
               <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Username</label>
-                <div style={{ position: 'relative' }}>
-                  <User size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input className="input" style={{ paddingLeft: '2rem' }} placeholder="john.doe" value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} required />
+                <label className="field-label" htmlFor="mb-user">Demo Username</label>
+                <div className="input-group">
+                  <User size={14} className="input-icon" />
+                  <input
+                    id="mb-user"
+                    className="input"
+                    placeholder="john.doe"
+                    value={form.username}
+                    onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
+                    required
+                  />
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Password</label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input className="input" type="password" style={{ paddingLeft: '2rem' }} placeholder="••••••••" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required />
+                <label className="field-label" htmlFor="mb-pass">Demo Password</label>
+                <div className="input-group">
+                  <Lock size={14} className="input-icon" />
+                  <input
+                    id="mb-pass"
+                    className="input"
+                    type="password"
+                    placeholder="••••••••"
+                    value={form.password}
+                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                    required
+                  />
                 </div>
               </div>
               <button className="btn btn-primary" type="submit" disabled={logging} style={{ marginTop: 4 }}>
-                {logging ? 'Signing in...' : 'Sign In'}
+                {logging ? 'Signing in…' : 'Sign In'}
               </button>
             </form>
 
-            {/* Quick fill buttons */}
             <div style={{ marginTop: '1rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-              <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Quick login (demo accounts):</p>
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Demo laboratory accounts:</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                {[['john.doe','password123'],['jane.smith','securepass'],['admin','admin@minibank'],['bob.wilson','bob1234']].map(([u, p]) => (
-                  <button key={u} className="btn btn-secondary" style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                    onClick={() => setForm({ username: u, password: p })}>
+                {[
+                  ['john.doe', 'password123'],
+                  ['jane.smith', 'securepass'],
+                  ['admin', 'admin@minibank'],
+                  ['bob.wilson', 'bob1234'],
+                ].map(([u, p]) => (
+                  <button
+                    type="button"
+                    key={u}
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setForm({ username: u, password: p })}
+                  >
                     {u}
                   </button>
                 ))}
@@ -140,21 +230,36 @@ export default function MiniBank() {
             </div>
           </div>
 
-          {/* Attack simulations (no login needed) */}
-          <div className="card" style={{ padding: '1.5rem' }}>
+          <div className="card">
             <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Zap size={16} style={{ color: '#f59e0b' }} /> Attack Simulator
+              <Zap size={16} style={{ color: 'var(--medium)' }} /> Synthetic Attack Scenarios
             </h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Run simulations to generate alerts in NeuroShield</p>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+              Emit controlled synthetic logs tagged to MiniBank
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {SIMS.slice(0, 5).map(sim => (
-                <button key={sim.key} onClick={() => runSim(sim)} disabled={!!simRunning}
+              {SIMS.map((sim) => (
+                <button
+                  type="button"
+                  key={sim.key}
+                  onClick={() => runSim(sim)}
+                  disabled={Boolean(simRunning)}
                   className="btn btn-secondary"
-                  style={{ justifyContent: 'flex-start', gap: '0.6rem', fontSize: '0.8rem', opacity: simRunning && simRunning !== sim.key ? 0.6 : 1 }}>
-                  <sim.icon size={16} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
+                  style={{
+                    justifyContent: 'flex-start',
+                    gap: '0.6rem',
+                    fontSize: '0.82rem',
+                    whiteSpace: 'normal',
+                    textAlign: 'left',
+                    flexWrap: 'wrap',
+                    height: 'auto',
+                    opacity: simRunning && simRunning !== sim.key ? 0.6 : 1,
+                  }}
+                >
+                  <sim.icon size={15} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
                   <span style={{ fontWeight: 600 }}>{sim.label}</span>
-                  <span style={{ color: 'var(--text-muted)', marginLeft: 'auto', fontSize: '0.72rem' }}>{sim.desc}</span>
-                  {simRunning === sim.key && <RefreshCw size={12} style={{ animation: 'spin 1s linear infinite', marginLeft: 4 }} />}
+                  <span style={{ color: 'var(--text-muted)', marginLeft: 'auto', fontSize: '0.72rem', textAlign: 'right' }}>{sim.desc}</span>
+                  {simRunning === sim.key && <RefreshCw size={12} className="animate-spin" style={{ marginLeft: 4 }} />}
                 </button>
               ))}
             </div>
@@ -164,53 +269,62 @@ export default function MiniBank() {
     );
   }
 
-  // ── Logged in view ──────────────────────────────────────────────────────────
   return (
     <div className="minibank-page">
-      {/* Bank header */}
       <div className="page-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: 40, height: 40, borderRadius: 12, background: 'linear-gradient(135deg, #22c55e, #16a34a)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 14px rgba(34,197,94,0.3)' }}>
-            <CreditCard size={20} color="white" />
+          <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--low-dim)', border: '1px solid var(--low-border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <CreditCard size={20} color="var(--accent-green)" />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>MiniBank</div>
-            <div style={{ fontSize: '0.75rem', color: '#22c55e' }}>● Connected to NeuroShield</div>
+            <div style={{ fontWeight: 750, fontSize: '1.1rem', color: 'var(--text-bright)' }}>MiniBank Demo</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--accent-green)' }}>● Forwarding telemetry to NeuroShield</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
             <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{mbUser.username}</span> · {mbUser.role}
           </div>
-          <button className="btn btn-secondary" onClick={handleLogout} style={{ fontSize: '0.8rem', gap: '0.4rem' }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
             <LogOut size={14} /> Logout
           </button>
         </div>
       </div>
 
-      {/* Tabs */}
+      {simNotice}
+
       <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '1.25rem', background: 'var(--bg-card)', borderRadius: 8, padding: 4, border: '1px solid var(--border)', width: 'fit-content' }}>
-        {['dashboard', 'transfer', 'simulate'].map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            style={{ padding: '0.4rem 1rem', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, textTransform: 'capitalize', transition: 'all 0.15s',
+        {['dashboard', 'transfer', 'simulate'].map((t) => (
+          <button
+            type="button"
+            key={t}
+            onClick={() => setTab(t)}
+            style={{
+              padding: '0.45rem 1rem',
+              borderRadius: 6,
+              border: 'none',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              textTransform: 'capitalize',
               background: tab === t ? 'var(--accent-blue)' : 'transparent',
-              color: tab === t ? '#092421' : 'var(--text-secondary)' }}>
+              color: tab === t ? '#142947' : 'var(--text-secondary)',
+            }}
+          >
             {t}
           </button>
         ))}
       </div>
 
-      {/* Dashboard tab */}
       {tab === 'dashboard' && (
         <div>
           <div className="three-col" style={{ marginBottom: '1.25rem' }}>
             {[
-              { label: 'Available Balance', value: `$${mbUser.balance?.toLocaleString() || '15,000'}`, icon: DollarSign, color: '#22c55e' },
-              { label: 'Account Number', value: mbUser.account || 'ACC-001', icon: CreditCard, color: 'var(--accent-blue)' },
-              { label: 'Account Status', value: 'Active', icon: Shield, color: '#22c55e' },
-            ].map(s => (
+              { label: 'Simulated Balance', value: `$${mbUser.balance?.toLocaleString() || '15,000'}`, icon: DollarSign, color: 'var(--accent-green)' },
+              { label: 'Demo Account', value: mbUser.account || 'ACC-001', icon: CreditCard, color: 'var(--accent-blue)' },
+              { label: 'Account Status', value: 'Simulated', icon: Shield, color: 'var(--accent-green)' },
+            ].map((s) => (
               <div key={s.label} className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
-                <div style={{ padding: '0.625rem', borderRadius: 10, background: `${s.color}20` }}>
+                <div style={{ padding: '0.625rem', borderRadius: 8, background: 'var(--bg-secondary)' }}>
                   <s.icon size={20} style={{ color: s.color }} />
                 </div>
                 <div>
@@ -221,81 +335,129 @@ export default function MiniBank() {
             ))}
           </div>
 
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-              Recent Transactions
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Demo Ledger Transactions</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={loadTransactions} disabled={txLoading}>
+                <RefreshCw size={13} className={txLoading ? 'animate-spin' : ''} /> Refresh
+              </button>
             </div>
-            {MOCK_TXN.map((t, i) => (
-              <div key={t.id} style={{ padding: '0.875rem 1.25rem', borderBottom: i < MOCK_TXN.length - 1 ? '1px solid var(--border)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: t.type === 'credit' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <ArrowRightLeft size={16} style={{ color: t.type === 'credit' ? '#22c55e' : '#ef4444' }} />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.desc}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{t.id} · {t.date}</div>
-                  </div>
-                </div>
-                <div style={{ fontWeight: 700, color: t.type === 'credit' ? '#22c55e' : '#ef4444', fontSize: '0.95rem' }}>
-                  {t.type === 'credit' ? '+' : '-'}${t.amount.toLocaleString()}
-                </div>
+            {txLoading ? (
+              <div style={{ padding: '1.5rem' }}>
+                <div className="skeleton" style={{ height: 48 }} />
               </div>
-            ))}
+            ) : transactions.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                No transactions loaded.
+              </div>
+            ) : (
+              transactions.map((t, i) => (
+                <div
+                  key={t.id}
+                  style={{
+                    padding: '0.875rem 1.25rem',
+                    borderBottom: i < transactions.length - 1 ? '1px solid var(--border)' : 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 8,
+                        background: t.type === 'credit' ? 'var(--low-dim)' : 'var(--critical-dim)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <ArrowRightLeft size={16} style={{ color: t.type === 'credit' ? 'var(--accent-green)' : 'var(--critical)' }} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.description || t.desc}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {t.id} · {t.date ? new Date(t.date).toLocaleDateString() : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ fontWeight: 700, color: t.type === 'credit' ? 'var(--accent-green)' : 'var(--critical)', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}>
+                    {t.type === 'credit' ? '+' : '-'}${Number(t.amount).toLocaleString()}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
 
-      {/* Transfer tab */}
       {tab === 'transfer' && (
         <div className="card" style={{ padding: '1.5rem', maxWidth: 480 }}>
           <h3 style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '1.25rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ArrowRightLeft size={16} style={{ color: 'var(--accent-blue)' }} /> Transfer Funds
+            <ArrowRightLeft size={16} style={{ color: 'var(--accent-blue)' }} /> Simulated Transfer
           </h3>
           <form onSubmit={handleTransfer} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-            <div><label className="field-label" htmlFor="mb-from">From account</label><input id="mb-from" className="input" value={mbUser.account || ''} readOnly /></div>
-            <div><label className="field-label" htmlFor="mb-to">To account</label><input id="mb-to" className="input" value={transferForm.to} onChange={e => setTransferForm(f => ({ ...f, to: e.target.value }))} required /></div>
-            <div><label className="field-label" htmlFor="mb-amount">Amount ($)</label><input id="mb-amount" className="input" type="number" min="0.01" step="0.01" value={transferForm.amount} onChange={e => setTransferForm(f => ({ ...f, amount: e.target.value }))} required /></div>
-            <div><label className="field-label" htmlFor="mb-memo">Memo</label><input id="mb-memo" className="input" value={transferForm.memo} onChange={e => setTransferForm(f => ({ ...f, memo: e.target.value }))} /></div>
-            <button type="submit" className="btn btn-primary" disabled={transferring}>{transferring ? 'Processing demo…' : 'Simulate transfer'}</button>
+            <div>
+              <label className="field-label" htmlFor="mb-from">From account</label>
+              <input id="mb-from" className="input" value={mbUser.account || ''} readOnly />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="mb-to">To account</label>
+              <input id="mb-to" className="input" value={transferForm.to} onChange={(e) => setTransferForm((f) => ({ ...f, to: e.target.value }))} required placeholder="ACC-002" />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="mb-amount">Amount ($)</label>
+              <input id="mb-amount" className="input" type="number" min="0.01" step="0.01" value={transferForm.amount} onChange={(e) => setTransferForm((f) => ({ ...f, amount: e.target.value }))} required />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="mb-memo">Memo</label>
+              <input id="mb-memo" className="input" value={transferForm.memo} onChange={(e) => setTransferForm((f) => ({ ...f, memo: e.target.value }))} />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={transferring}>
+              {transferring ? 'Processing demo…' : 'Simulate transfer'}
+            </button>
           </form>
-          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.875rem' }}>
-            This is a simulated transfer; no real money moves. Suspicious requests can generate security alerts.
-          </p>
         </div>
       )}
 
-      {/* Simulate tab */}
       {tab === 'simulate' && (
-        <div>
-          <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1rem', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 8 }}>
-            <AlertTriangle size={15} style={{ color: '#f59e0b', flexShrink: 0 }} />
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0 }}>
-              Simulations send real logs to NeuroShield. Watch the <strong>Alerts</strong> page or notification bell for live detections.
-            </p>
-          </div>
-          <div className="responsive-app-grid">
-            {SIMS.map(sim => (
-              <div key={sim.key} className="card" style={{ padding: '1rem', border: '1px solid var(--border)', transition: 'border-color 0.2s' }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = sim.color}
-                onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-                  <sim.icon size={23} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>{sim.label}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{sim.desc}</div>
-                  </div>
+        <div className="responsive-app-grid">
+          {SIMS.map((sim) => (
+            <div key={sim.key} className="card" style={{ padding: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.65rem' }}>
+                <sim.icon size={22} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>{sim.label}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{sim.desc}</div>
                 </div>
-                <button onClick={() => runSim(sim)} disabled={!!simRunning}
-                  className="btn btn-secondary"
-                  style={{ width: '100%', fontSize: '0.8rem', borderColor: sim.color, color: sim.color, marginTop: 4,
-                    opacity: simRunning && simRunning !== sim.key ? 0.5 : 1 }}>
-                  {simRunning === sim.key
-                    ? <><RefreshCw size={13} style={{ animation: 'spin 1s linear infinite' }} /> Running...</>
-                    : `▶ Run ${sim.label}`}
-                </button>
               </div>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => runSim(sim)}
+                disabled={Boolean(simRunning)}
+                className="btn btn-secondary btn-sm"
+                style={{
+                  width: '100%',
+                  borderColor: sim.color,
+                  color: sim.color,
+                  opacity: simRunning && simRunning !== sim.key ? 0.5 : 1,
+                }}
+              >
+                {simRunning === sim.key ? (
+                  <>
+                    <RefreshCw size={13} className="animate-spin" /> Running…
+                  </>
+                ) : (
+                  <>
+                    <Play size={13} /> Run {sim.label}
+                  </>
+                )}
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

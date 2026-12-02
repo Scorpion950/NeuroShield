@@ -2,11 +2,11 @@ require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { initializeDatabase } = require('./config/database');
-const { addSseClient, removeSseClient } = require('./services/threatDetection');
+const { getPool, initializeDatabase, queryOne } = require('./config/database');
+const { addSseClient, removeSseClient, closeAllSseClients } = require('./services/threatDetection');
 const config = require('./config/config');
 const { authMiddleware } = require('./middleware/auth');
-const { ingestLimiter } = require('./middleware/rateLimiter');
+const { apiLimiter, ingestLimiter } = require('./middleware/rateLimiter');
 
 // Routes
 const authRoutes = require('./routes/auth');
@@ -22,16 +22,31 @@ const minibankRoutes = require('./routes/minibank');
 
 const app = express();
 
+app.disable('x-powered-by');
+if (process.env.VERCEL || process.env.TRUST_PROXY === '1' || process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:5001',
-  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : [])
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
 ];
 
 app.use(cors({ origin: allowedOrigins, credentials: true }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Defensive HTTP security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('X-DNS-Prefetch-Control', 'off');
+  next();
+});
 
 // Request logging (dev only)
 if (process.env.NODE_ENV !== 'production') {
@@ -41,15 +56,62 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
-// A single readiness promise per process. Fail closed and retry on a later request.
+// Single readiness promise per process; fail closed and retry on later requests
 let readiness;
 function ready() {
-  if (!readiness) readiness = initializeDatabase().catch(err => { readiness = null; throw err; });
+  if (!readiness) {
+    readiness = initializeDatabase().catch((err) => {
+      readiness = null;
+      throw err;
+    });
+  }
   return readiness;
 }
+
+async function handleHealthCheck(req, res) {
+  try {
+    await ready();
+    await queryOne('SELECT 1 AS ok');
+    return res.json({
+      status: 'operational',
+      database: 'connected',
+      platform: 'NeuroShield',
+      version: '3.0.0',
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    return res.status(503).json({
+      status: 'degraded',
+      database: 'unavailable',
+      platform: 'NeuroShield',
+      version: '3.0.0',
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+app.get('/health', handleHealthCheck);
+app.get('/api/health', handleHealthCheck);
+
 app.use('/api', async (req, res, next) => {
-  try { await ready(); next(); } catch (err) { console.error('[DB] Initialization failed:', err.message); res.status(503).json({ success: false, message: 'Database unavailable. Check server configuration.' }); }
+  if (req.path === '/health') return next();
+  try {
+    await ready();
+    return next();
+  } catch (err) {
+    console.error('[DB] Initialization failed:', err.message);
+    return res.status(503).json({ success: false, message: 'Database unavailable. Check server configuration.' });
+  }
 });
+
+// General API rate limit (excludes high-throughput ingestion and long-lived SSE stream)
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/ingest') || req.path === '/events/stream' || req.path === '/health') {
+    return next();
+  }
+  return apiLimiter(req, res, next);
+});
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/alerts', alertsRoutes);
@@ -62,7 +124,7 @@ app.use('/api/incidents', incidentsRoutes);
 app.use('/api/blocked-ips', blockedIpsRoutes);
 app.use('/api/minibank', authMiddleware, minibankRoutes);
 
-// SSE endpoint - replaces WebSocket for Vercel compatibility
+// SSE endpoint for real-time alert delivery
 app.get('/api/events/stream', authMiddleware, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -70,29 +132,36 @@ app.get('/api/events/stream', authMiddleware, (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
-  // Send connected event
-  res.write(`data: ${JSON.stringify({ type: 'connected', data: { message: 'Connected to NeuroShield Live Feed', timestamp: new Date().toISOString() } })}\n\n`);
+  res.write(
+    `data: ${JSON.stringify({
+      type: 'connected',
+      data: { message: 'Connected to NeuroShield Live Feed', timestamp: new Date().toISOString() },
+    })}\n\n`
+  );
 
   addSseClient(res);
-  console.log('[SSE] Client connected');
 
-  // Heartbeat every 25s to prevent proxy timeouts
   const heartbeat = setInterval(() => {
-    try { res.write(': heartbeat\n\n'); } catch (e) { clearInterval(heartbeat); }
+    try {
+      res.write(': heartbeat\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      removeSseClient(res);
+    }
   }, 25000);
 
   req.on('close', () => {
     clearInterval(heartbeat);
     removeSseClient(res);
+    if (!res.writableEnded) {
+      res.end();
+    }
   });
 });
 
-// Health check
-app.get('/health', (req, res) => {
-  res.json({ status: 'operational', platform: 'NeuroShield', version: '2.0.0', timestamp: new Date().toISOString() });
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'API route not found.' });
 });
-
-app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'API route not found.' }));
 
 // Serve frontend in production
 if (process.env.NODE_ENV === 'production') {
@@ -108,37 +177,51 @@ app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route ${req.path} not found.` });
 });
 
-// Error handler
+// Centralized error handler (never leaks stack traces or secrets)
 app.use((err, req, res, next) => {
-  console.error('[Server] Error:', err);
-  res.status(500).json({ success: false, message: 'Internal server error.' });
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Malformed JSON request body.' });
+  }
+  console.error('[Server] Error:', err?.message || err);
+  return res.status(500).json({ success: false, message: 'Internal server error.' });
 });
 
 const PORT = config.PORT || 5000;
 
 if (process.env.VERCEL) {
-  // Vercel serverless environment
-  // Initialization is awaited by the first API request.
   module.exports = app;
 } else {
-  // Local development
+  let server;
   ready()
     .then(() => {
-      app.listen(PORT, () => {
-        console.log(`\n🛡️  NeuroShield Platform running on port ${PORT}`);
-        console.log(`📡 SSE live feed at http://localhost:${PORT}/api/events/stream`);
-        console.log(`🔗 API available at http://localhost:${PORT}/api\n`);
+      server = app.listen(PORT, () => {
+        console.log(`\nNeuroShield Platform running on port ${PORT}`);
+        console.log(`SSE live feed at http://localhost:${PORT}/api/events/stream`);
+        console.log(`API available at http://localhost:${PORT}/api\n`);
       });
     })
-    .catch(err => {
-      console.error('\n❌ [Server] Database connection failed:', err.message);
-      console.error('⚠️  Make sure DATABASE_URL is set in backend/.env');
-      console.error('    Get a free DB at: https://console.neon.tech\n');
-      // Still start server so frontend loads, API calls will fail gracefully
-      app.listen(PORT, () => {
-        console.log(`⚠️  NeuroShield running on port ${PORT} (NO DATABASE — API calls will fail)`);
+    .catch((err) => {
+      console.error('\n[Server] Database initialization failed:', err.message);
+      server = app.listen(PORT, () => {
+        console.log(`NeuroShield running on port ${PORT} (database unavailable; API calls will return 503)`);
       });
     });
+
+  const shutdown = (signal) => {
+    console.log(`[Server] Received ${signal}, shutting down gracefully...`);
+    closeAllSseClients();
+    if (server) {
+      server.close(() => {
+        getPool().end().finally(() => process.exit(0));
+      });
+      setTimeout(() => process.exit(1), 5000).unref();
+    } else {
+      getPool().end().finally(() => process.exit(0));
+    }
+  };
+
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 
   module.exports = app;
 }

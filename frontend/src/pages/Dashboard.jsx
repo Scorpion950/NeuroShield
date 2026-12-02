@@ -1,122 +1,242 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '../components/common/StatCard';
+import ErrorBanner from '../components/common/ErrorBanner';
 import AlertCard from '../components/alerts/AlertCard';
-import { SeverityTimelineChart, AttackTypeChart, SeverityPieChart, AppDistributionChart } from '../components/charts/Charts';
+import {
+  SeverityTimelineChart,
+  AttackTypeChart,
+  SeverityPieChart,
+  AppDistributionChart,
+} from '../components/charts/Charts';
 import { dashboardApi, insightsApi, applicationsApi } from '../api/client';
 import { useAlerts } from '../context/AlertContext';
-import { AlertTriangle, Shield, Globe, Brain, RefreshCw, Activity, TrendingUp, Zap } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import {
+  AlertTriangle,
+  Shield,
+  Globe,
+  RefreshCw,
+  Activity,
+  TrendingUp,
+  Zap,
+  Ban,
+  Cpu,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const STATUS_BADGE = {
+  connected: { label: 'Live feed connected', dot: 'green', color: 'var(--accent-green)' },
+  connecting: { label: 'Connecting to feed…', dot: 'yellow', color: 'var(--medium)' },
+  reconnecting: { label: 'Reconnecting…', dot: 'yellow', color: 'var(--medium)' },
+  disconnected: { label: 'Feed disconnected', dot: 'red', color: 'var(--critical)' },
+  failed: { label: 'Live feed failed', dot: 'red', color: 'var(--critical)' },
+};
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { liveAlerts, wsConnected } = useAlerts();
+  const { user } = useAuth();
+  const { liveAlerts, connectionState, syncAlertStatus, reconnect } = useAlerts();
   const [stats, setStats] = useState(null);
+  const [health, setHealth] = useState(null);
   const [recentAlerts, setRecentAlerts] = useState([]);
   const [trends, setTrends] = useState(null);
   const [apps, setApps] = useState([]);
   const [appFilter, setAppFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
-  const fetchData = useCallback(async () => {
+  const refreshIntervalSec = Number(user?.preferences?.refreshIntervalSec ?? 30);
+
+  const fetchData = useCallback(async (isInitial = false) => {
+    if (isInitial) setLoading(true);
+    setError('');
     try {
-      const [statsRes, alertsRes, trendsRes] = await Promise.all([
+      const [statsRes, alertsRes, trendsRes, healthRes] = await Promise.all([
         dashboardApi.getStats(),
         dashboardApi.getRecentAlerts(),
-        insightsApi.getTrends(24)
+        insightsApi.getTrends({ hours: 24 }),
+        dashboardApi.getSystemHealth(),
       ]);
       setStats(statsRes.stats);
       setRecentAlerts(alertsRes.alerts || []);
       setTrends(trendsRes);
+      setHealth(healthRes.health || null);
     } catch (err) {
-      toast.error('Failed to load dashboard data');
+      const msg = err.message || 'Failed to load dashboard telemetry.';
+      setError(msg);
+      if (!isInitial) toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  // Load apps for filter
   useEffect(() => {
-    applicationsApi.getAll().then(res => setApps(res.applications || [])).catch(() => {});
-  }, []);
-
-  // Auto-refresh every 30s so stats update after resolving alerts
-  useEffect(() => {
-    const interval = setInterval(() => fetchData(), 30000);
-    return () => clearInterval(interval);
+    fetchData(true);
   }, [fetchData]);
 
-  // Merge live alerts into recent alerts
-  const displayAlerts = [...liveAlerts.slice(0, 5), ...recentAlerts].slice(0, 10)
-    .filter((alert, idx, arr) => arr.findIndex(a => a.id === alert.id) === idx);
+  useEffect(() => {
+    applicationsApi
+      .getAll()
+      .then((res) => setApps(res.applications || []))
+      .catch(() => {});
+  }, []);
 
-  const handleRefresh = () => { setRefreshing(true); fetchData(); };
+  useEffect(() => {
+    if (!refreshIntervalSec || refreshIntervalSec <= 0) return undefined;
+    const interval = setInterval(() => fetchData(false), refreshIntervalSec * 1000);
+    return () => clearInterval(interval);
+  }, [fetchData, refreshIntervalSec]);
+
+  const displayAlerts = [...liveAlerts.slice(0, 5), ...recentAlerts]
+    .filter((alert, idx, arr) => arr.findIndex((a) => a.id === alert.id) === idx)
+    .slice(0, 10);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchData(false);
+  };
+
+  const connStatus = STATUS_BADGE[connectionState] || STATUS_BADGE.disconnected;
 
   return (
     <div>
-      {/* Page Header */}
       <div className="page-header">
         <div>
-          <div className="console-kicker">OPERATIONS / OVERVIEW</div><h1 style={{ marginBottom: '0.25rem' }}>Security Dashboard</h1>
+          <div className="console-kicker">OPERATIONS / OVERVIEW</div>
+          <h1 style={{ marginBottom: '0.25rem' }}>Security Dashboard</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            Real-time threat monitoring and AI-powered security analysis
+            Live application event monitoring, rule-based detections, and system health
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: wsConnected ? 'var(--accent-green)' : 'var(--critical)' }}>
-            <div className={`pulse-dot ${wsConnected ? 'green' : 'red'}`} />
-            {wsConnected ? 'Live Monitoring Active' : 'Connection Lost'}
+
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontSize: '0.8rem',
+              color: connStatus.color,
+            }}
+            role="status"
+          >
+            <div className={`pulse-dot ${connStatus.dot}`} />
+            <span>{connStatus.label}</span>
+            {(connectionState === 'failed' || connectionState === 'disconnected') && (
+              <button
+                type="button"
+                className="text-action"
+                onClick={reconnect}
+                style={{ textDecoration: 'underline', marginLeft: 4 }}
+              >
+                Retry
+              </button>
+            )}
           </div>
-          <button className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
+          <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
             Refresh
           </button>
-          <button className="btn btn-primary" onClick={() => navigate('/alerts')}>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/alerts')}>
             <AlertTriangle size={15} />
             View All Alerts
           </button>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
-        <StatCard title="Total Alerts Today" value={stats?.total_alerts_today ?? 0} icon={AlertTriangle} color="blue" loading={loading} />
-        <StatCard title="Critical Threats" value={stats?.critical_threats ?? 0} icon={Zap} color="critical" loading={loading} />
-        <StatCard title="Apps Monitored" value={stats?.apps_monitored ?? 0} icon={Globe} color="green" loading={loading} />
-        <StatCard title="AI Actions Taken" value={stats?.ai_actions_taken ?? 0} icon={Brain} color="purple" loading={loading} />
+      {error && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <ErrorBanner title="Dashboard telemetry unavailable" message={error} onRetry={() => fetchData(true)} />
+        </div>
+      )}
+
+      {/* Primary KPIs */}
+      <div className="stats-grid" style={{ marginBottom: '1.25rem' }}>
+        <StatCard
+          title="Total Alerts (24h)"
+          value={stats?.total_alerts_today ?? 0}
+          icon={AlertTriangle}
+          color="blue"
+          loading={loading}
+        />
+        <StatCard
+          title="Critical Threats (24h)"
+          value={stats?.critical_threats ?? 0}
+          icon={Zap}
+          color="critical"
+          loading={loading}
+        />
+        <StatCard
+          title="Apps Monitored"
+          value={stats?.apps_monitored ?? 0}
+          icon={Globe}
+          color="green"
+          loading={loading}
+        />
+        <StatCard
+          title="Active Blocked IPs"
+          value={stats?.blocked_ips_active ?? 0}
+          icon={Ban}
+          color="orange"
+          loading={loading}
+        />
       </div>
 
-      {/* Secondary stats */}
-      <div className="three-col" style={{ marginBottom: '1.5rem' }}>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent-green)' }}>{stats?.resolved_today ?? 0}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Resolved Today</div>
+      {/* Secondary Metrics + Platform Health */}
+      <div className="responsive-four" style={{ marginBottom: '1.5rem' }}>
+        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
+          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--accent-green)', fontVariantNumeric: 'tabular-nums' }}>
+            {loading ? '—' : stats?.resolved_today ?? 0}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Resolved Today</div>
         </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--medium)' }}>{stats?.active_alerts ?? 0}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Active Alerts</div>
+        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
+          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--medium)', fontVariantNumeric: 'tabular-nums' }}>
+            {loading ? '—' : stats?.active_alerts ?? 0}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Active Alerts</div>
         </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent-blue)' }}>{stats?.logs_processed_today ?? 0}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Logs Processed</div>
+        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
+          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--accent-blue)', fontVariantNumeric: 'tabular-nums' }}>
+            {loading ? '—' : stats?.logs_processed_today ?? 0}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Logs Processed (24h)</div>
+        </div>
+        <div className="card" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div className="stat-icon" style={{ background: 'var(--accent-blue-dim)', width: 38, height: 38, flexShrink: 0 }}>
+            <Cpu size={18} color="var(--accent-blue)" aria-hidden="true" />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 650, color: 'var(--text-bright)' }}>
+              {health ? `${health.detection_engine === 'active' ? 'Engine Operational' : 'Degraded'}` : 'Engine Status'}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              {health
+                ? `${health.logs_per_minute ?? 0} logs/min · ${health.ai_provider_configured ? 'Gemini AI configured' : 'Deterministic rules'}`
+                : 'Loading telemetry…'}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Charts Row */}
-      <div className="charts-grid" style={{ marginBottom: '1.5rem' }}>
+      {/* Charts */}
+      <div className="charts-grid" style={{ marginBottom: '1.25rem' }}>
         <div className="card">
           <div className="card-header">
-            <span className="card-title"><TrendingUp size={16} /> Threat Activity Timeline (24h)</span>
+            <span className="card-title">
+              <TrendingUp size={16} /> Threat Activity Timeline (24h)
+            </span>
           </div>
           <SeverityTimelineChart data={trends?.hourlyTrends} />
         </div>
         <div className="card">
           <div className="card-header">
-            <span className="card-title"><Activity size={16} /> Attack Type Distribution</span>
+            <span className="card-title">
+              <Activity size={16} /> Attack Type Distribution
+            </span>
           </div>
           <AttackTypeChart data={trends?.attackDistribution} />
         </div>
@@ -125,13 +245,17 @@ export default function Dashboard() {
       <div className="charts-grid" style={{ marginBottom: '1.5rem' }}>
         <div className="card">
           <div className="card-header">
-            <span className="card-title"><Shield size={16} /> Severity Distribution</span>
+            <span className="card-title">
+              <Shield size={16} /> Severity Distribution
+            </span>
           </div>
           <SeverityPieChart data={trends?.severityDistribution} />
         </div>
         <div className="card">
           <div className="card-header">
-            <span className="card-title"><Globe size={16} /> Alerts by Application</span>
+            <span className="card-title">
+              <Globe size={16} /> Alerts by Application
+            </span>
           </div>
           <AppDistributionChart data={trends?.appDistribution} />
         </div>
@@ -141,54 +265,70 @@ export default function Dashboard() {
       <div className="card">
         <div className="card-header">
           <span className="card-title">
-            <div className="pulse-dot red" style={{ display: 'inline-block', marginRight: 4 }} />
-            Live Threat Feed
+            <div className={`pulse-dot ${connStatus.dot}`} style={{ display: 'inline-block', marginRight: 6 }} />
+            Recent &amp; Live Alerts
           </span>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             {apps.length > 0 && (
               <select
                 className="input"
-                style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+                aria-label="Filter recent alerts by application"
+                style={{ width: 'auto', padding: '0.35rem 0.65rem', fontSize: '0.8rem', minHeight: 36 }}
                 value={appFilter}
-                onChange={e => setAppFilter(e.target.value)}
+                onChange={(e) => setAppFilter(e.target.value)}
               >
-                <option value="">All Apps</option>
-                {apps.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
+                <option value="">All Applications</option>
+                {apps.map((a) => (
+                  <option key={a.id} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
               </select>
             )}
-            <button className="btn btn-secondary btn-sm" onClick={() => navigate('/alerts')}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/alerts')}>
               View All →
             </button>
           </div>
         </div>
 
         {(() => {
-          // Filter by app if selected, then sort resolved to bottom
           const filtered = displayAlerts
-            .filter(a => !appFilter || a.source_app === appFilter)
+            .filter((a) => !appFilter || a.source_app === appFilter)
             .sort((a, b) => {
               const order = { active: 0, investigating: 1, resolved: 2, false_positive: 3 };
               return (order[a.status] ?? 0) - (order[b.status] ?? 0);
             });
 
+          if (loading) {
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton" style={{ height: 92 }} />
+                ))}
+              </div>
+            );
+          }
+
           return filtered.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon"><Shield size={40} strokeWidth={1.6} /></div>
-              <h3>{appFilter ? `No threats from ${appFilter}` : 'No threats detected'}</h3>
-              <p>Your systems are clean. Alerts will appear here in real-time when threats are detected.</p>
+              <div className="empty-state-icon">
+                <Shield size={40} strokeWidth={1.6} />
+              </div>
+              <h3>{appFilter ? `No threats from ${appFilter}` : 'No alerts recorded'}</h3>
+              <p>Incoming detections from monitored applications and the MiniBank lab will appear here.</p>
             </div>
           ) : (
             <div>
-              {filtered.map(alert => (
+              {filtered.map((alert) => (
                 <AlertCard
                   key={alert.id}
                   alert={alert}
                   onStatusChange={(id, status) => {
-                    setRecentAlerts(prev => prev.map(a => a.id === id ? { ...a, status } : a));
-                    // Refresh stats after a short delay so backend has time to update
-                    setTimeout(() => fetchData(), 800);
+                    setRecentAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+                    syncAlertStatus(id, status);
+                    setTimeout(() => fetchData(false), 600);
                   }}
-                  onViewInsight={(alert) => navigate(`/insights?alertId=${alert.id}`)}
+                  onViewInsight={(item) => navigate(`/insights?alertId=${item.id}`)}
                 />
               ))}
             </div>

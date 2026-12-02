@@ -1,11 +1,33 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/client';
 
 const AuthContext = createContext(null);
 
+function syncLocalPreferences(prefs) {
+  if (!prefs || typeof prefs !== 'object') return;
+  if (prefs.notifyCritical !== undefined) {
+    localStorage.setItem('ns_notify_critical', String(prefs.notifyCritical !== false));
+  }
+  if (prefs.refreshIntervalSec !== undefined) {
+    localStorage.setItem('ns_refresh_interval', String(prefs.refreshIntervalSec));
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('ns_token');
+    localStorage.removeItem('ns_user');
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    const onExpired = () => logout();
+    window.addEventListener('ns:auth-expired', onExpired);
+    return () => window.removeEventListener('ns:auth-expired', onExpired);
+  }, [logout]);
 
   useEffect(() => {
     const token = localStorage.getItem('ns_token');
@@ -14,48 +36,74 @@ export function AuthProvider({ children }) {
       try {
         JSON.parse(savedUser);
       } catch {
-        localStorage.removeItem('ns_token');
-        localStorage.removeItem('ns_user');
+        logout();
         setLoading(false);
         return;
       }
-      // Verify token is still valid
-      authApi.me().then(res => {
-        setUser(res.user);
-        localStorage.setItem('ns_user', JSON.stringify(res.user));
-      }).catch(() => {
-        localStorage.removeItem('ns_token');
-        localStorage.removeItem('ns_user');
-        setUser(null);
-      }).finally(() => setLoading(false));
+
+      authApi
+        .me()
+        .then((res) => {
+          setUser(res.user);
+          syncLocalPreferences(res.user?.preferences);
+          localStorage.setItem('ns_user', JSON.stringify(res.user));
+        })
+        .catch(() => {
+          logout();
+        })
+        .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
-  }, []);
+  }, [logout]);
 
   const login = async (username, password) => {
     const res = await authApi.login({ username, password });
     localStorage.setItem('ns_token', res.token);
     localStorage.setItem('ns_user', JSON.stringify(res.user));
+    syncLocalPreferences(res.user?.preferences);
     setUser(res.user);
     return res;
   };
 
-  const logout = () => {
-    localStorage.removeItem('ns_token');
-    localStorage.removeItem('ns_user');
-    setUser(null);
-  };
-
   const updateProfile = async (data) => {
     const res = await authApi.updateMe(data);
-    setUser(res.user);
-    localStorage.setItem('ns_user', JSON.stringify(res.user));
-    return res.user;
+    const merged = { ...user, ...res.user };
+    setUser(merged);
+    localStorage.setItem('ns_user', JSON.stringify(merged));
+    return merged;
+  };
+
+  const changePassword = async (data) => {
+    const res = await authApi.changePassword(data);
+    if (res.token) {
+      localStorage.setItem('ns_token', res.token);
+    }
+    return res;
+  };
+
+  const updatePreferences = async (data) => {
+    const res = await authApi.updatePreferences(data);
+    const merged = { ...user, preferences: res.preferences };
+    setUser(merged);
+    syncLocalPreferences(res.preferences);
+    localStorage.setItem('ns_user', JSON.stringify(merged));
+    return res.preferences;
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile, isAuthenticated: !!user }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        logout,
+        updateProfile,
+        changePassword,
+        updatePreferences,
+        isAuthenticated: Boolean(user),
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

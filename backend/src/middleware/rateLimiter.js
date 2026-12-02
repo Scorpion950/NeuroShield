@@ -1,31 +1,28 @@
 const rateLimit = require('express-rate-limit');
 
-// General API Rate Limiter
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per window
+  windowMs: 15 * 60 * 1000,
+  max: 400,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Too many requests from this IP, please try again after 15 minutes' }
+  message: { success: false, message: 'Too many requests from this IP. Please try again in 15 minutes.' },
 });
 
-// Strict Login Rate Limiter to prevent brute force on admin panel
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Too many login attempts, please try again after an hour' }
+  message: { success: false, message: 'Too many login attempts. Please try again in 15 minutes.' },
 });
 
-// Ingestion Rate Limiter to prevent log spamming
 const ingestLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute window
-  max: 300, // Limit each IP to 300 requests per minute
+  windowMs: 60 * 1000,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Log ingestion rate limit exceeded, please slow down' }
+  message: { success: false, message: 'Log ingestion rate limit exceeded. Please slow down.' },
 });
 
 module.exports = { apiLimiter, loginLimiter, ingestLimiter };

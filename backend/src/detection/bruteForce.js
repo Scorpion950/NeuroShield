@@ -1,20 +1,36 @@
 const config = require('../config/config');
 
-// Track request windows per IP/user
 const requestWindows = new Map();
+const MAX_WINDOW_ENTRIES = 5000;
+
+function pruneExpired(map, now, ttlMs) {
+  if (map.size <= MAX_WINDOW_ENTRIES && Math.random() > 0.05) return;
+  for (const [k, entry] of map.entries()) {
+    if (now - entry.first > ttlMs) {
+      map.delete(k);
+    }
+  }
+  while (map.size > MAX_WINDOW_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+}
 
 function detectBruteForce(logEntry) {
   const { ip_address, username, status_code, endpoint, method } = logEntry;
-  const isFailedLogin = (
-    (endpoint && (endpoint.includes('/login') || endpoint.includes('/auth') || endpoint.includes('/signin'))) &&
+  const isFailedLogin =
+    endpoint &&
+    (endpoint.includes('/login') || endpoint.includes('/auth') || endpoint.includes('/signin')) &&
     method === 'POST' &&
-    (status_code === 401 || status_code === 403 || status_code === 400)
-  );
+    (status_code === 401 || status_code === 403 || status_code === 400);
 
   if (!isFailedLogin) return null;
 
-  const key = `brute:${ip_address}`;
   const now = Date.now();
+  pruneExpired(requestWindows, now, config.THREAT_THRESHOLDS.BRUTE_FORCE_WINDOW_MS);
+
+  const key = `brute:${ip_address || 'unknown'}`;
   const window = requestWindows.get(key) || { count: 0, first: now, ips: new Set(), usernames: new Set() };
 
   if (now - window.first > config.THREAT_THRESHOLDS.BRUTE_FORCE_WINDOW_MS) {
@@ -29,7 +45,6 @@ function detectBruteForce(logEntry) {
   if (username) window.usernames.add(username);
   requestWindows.set(key, window);
 
-  // Fire alert on every attempt after threshold
   if (window.count < config.THREAT_THRESHOLDS.BRUTE_FORCE_ATTEMPTS) return null;
 
   const severity = window.count >= 20 ? 'critical' : window.count >= 10 ? 'high' : 'medium';
@@ -39,32 +54,37 @@ function detectBruteForce(logEntry) {
     severity,
     title: `Brute Force Attack Detected - ${window.count} Failed Attempts`,
     description: `${window.count} consecutive failed login attempts detected from IP ${ip_address}${username ? ` targeting account "${username}"` : ''} within the last ${Math.round(config.THREAT_THRESHOLDS.BRUTE_FORCE_WINDOW_MS / 60000)} minutes.`,
-    metadata: { attempt_count: window.count, unique_ips: [...window.ips], target_usernames: [...window.usernames] }
+    metadata: { attempt_count: window.count, unique_ips: [...window.ips], target_usernames: [...window.usernames] },
   };
 }
 
 function detectSuspiciousLogin(logEntry) {
-  const { ip_address, username, status_code, endpoint, payload, metadata } = logEntry;
+  const { ip_address, username, status_code, endpoint, metadata } = logEntry;
   if (!endpoint || !endpoint.includes('/login')) return null;
   if (status_code !== 200) return null;
 
   const suspiciousCountries = ['CN', 'RU', 'KP', 'IR', 'SY'];
-  const meta = metadata ? (typeof metadata === 'string' ? JSON.parse(metadata) : metadata) : {};
+  let meta = {};
+  if (metadata) {
+    try {
+      meta = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
+    } catch {
+      meta = {};
+    }
+  }
   const country = meta.country || '';
-  const isNewDevice = meta.new_device || false;
-  const isNewLocation = meta.new_location || false;
-  const isVpn = meta.vpn || false;
-  const isTor = meta.tor || false;
+  const isNewDevice = Boolean(meta.new_device);
+  const isNewLocation = Boolean(meta.new_location);
+  const isVpn = Boolean(meta.vpn);
+  const isTor = Boolean(meta.tor);
 
   const flags = [];
   if (suspiciousCountries.includes(country)) flags.push(`unusual country (${country})`);
-  // Only flag new_device + new_location together (not individually — too noisy for legit users)
   if (isNewDevice && isNewLocation) flags.push('new device from new location');
   if (isVpn) flags.push('VPN detected');
   if (isTor) flags.push('Tor exit node detected');
 
-  // Require at least 2 suspicious signals OR one of the high-confidence ones (VPN from suspicious country, Tor)
-  const isHighConfidence = isTor || (isVpn && suspiciousCountries.includes(country)) || suspiciousCountries.includes(country);
+  const isHighConfidence = isTor || suspiciousCountries.includes(country);
   if (flags.length >= 2 || isHighConfidence) {
     const severity = isTor || (isVpn && suspiciousCountries.includes(country)) ? 'high' : 'medium';
     return {
@@ -73,18 +93,20 @@ function detectSuspiciousLogin(logEntry) {
       severity,
       title: `Suspicious Login Detected for "${username || 'Unknown'}"`,
       description: `Successful login with suspicious indicators: ${flags.join(', ')}. IP: ${ip_address}, Account: ${username || 'Unknown'}.`,
-      metadata: { flags, country, ip_address, username }
+      metadata: { flags, country, ip_address, username },
     };
   }
   return null;
 }
 
 function detectExcessiveRequests(logEntry, windowMap) {
-  const { ip_address, endpoint, application_id } = logEntry;
+  const { ip_address, application_id } = logEntry;
   if (!ip_address) return null;
 
-  const key = `excess:${ip_address}:${application_id}`;
   const now = Date.now();
+  pruneExpired(windowMap, now, config.THREAT_THRESHOLDS.API_ABUSE_WINDOW_MS);
+
+  const key = `excess:${ip_address}:${application_id || 'global'}`;
   const window = windowMap.get(key) || { count: 0, first: now };
 
   if (now - window.first > config.THREAT_THRESHOLDS.API_ABUSE_WINDOW_MS) {
@@ -96,7 +118,8 @@ function detectExcessiveRequests(logEntry, windowMap) {
   windowMap.set(key, window);
 
   if (window.count >= config.THREAT_THRESHOLDS.API_ABUSE_REQUESTS) {
-    const rps = Math.round(window.count / ((now - window.first) / 1000));
+    const elapsedSeconds = Math.max(1, (now - window.first) / 1000);
+    const rps = Math.round(window.count / elapsedSeconds);
     const severity = window.count >= 200 ? 'critical' : window.count >= 100 ? 'high' : 'medium';
     return {
       detected: true,
@@ -104,10 +127,10 @@ function detectExcessiveRequests(logEntry, windowMap) {
       severity,
       title: `Excessive Request Rate from ${ip_address}`,
       description: `IP ${ip_address} has sent ${window.count} requests in ${Math.round(config.THREAT_THRESHOLDS.API_ABUSE_WINDOW_MS / 1000)}s (~${rps} req/s). Possible DDoS or automated scraping.`,
-      metadata: { request_count: window.count, requests_per_second: rps, ip_address }
+      metadata: { request_count: window.count, requests_per_second: rps, ip_address },
     };
   }
   return null;
 }
 
-module.exports = { detectBruteForce, detectSuspiciousLogin, detectExcessiveRequests, requestWindows };
+module.exports = { detectBruteForce, detectSuspiciousLogin, detectExcessiveRequests, requestWindows, pruneExpired };

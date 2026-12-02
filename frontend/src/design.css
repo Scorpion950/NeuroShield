@@ -110,6 +110,9 @@ code, .font-mono { overflow-wrap: anywhere; }
 .navbar-right { gap: 13px; }
 .topbar-connection { display: flex; gap: 9px; align-items: center; font-size: .77rem; font-weight: 600; color: #ffb5b4; }
 .topbar-connection.connected { color: #95e9bd; }
+.topbar-connection.reconnecting { color: #efc575; }
+.topbar-connection.failed, .topbar-connection.offline { color: #ff8586; }
+.connection-light.reconnecting { background: var(--medium); }
 .navbar-divider { height: 28px; width: 1px; background: var(--border); margin: 0 5px; }
 .icon-control { display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 11px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); transition: var(--transition); }
 .icon-control:hover { color: var(--text-bright); background: #22323e; border-color: #334856; }
@@ -261,6 +264,7 @@ tr:hover td { background: rgba(101,223,198,.04); }
 
 /* Component-level responsive helpers for the pages that previously used fixed grids. */
 .responsive-two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+.responsive-two > * { min-width: 0; }
 .responsive-four { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
 .responsive-investigation { display: grid; grid-template-columns: minmax(0,3fr) minmax(0,2fr); gap: 18px; }
 .responsive-block-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end; }
@@ -304,6 +308,7 @@ tr:hover td { background: rgba(101,223,198,.04); }
   .page-wrapper { padding-top: calc(var(--navbar-height) + 24px); }
   .auth-story-copy h1 { font-size: 3.1rem; }
   .auth-feature-list { gap: 13px; }
+  .minibank-page .responsive-two { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   :root { --sidebar-width: 0px; --navbar-height: 65px; }

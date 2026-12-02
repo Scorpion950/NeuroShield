@@ -10,6 +10,8 @@ import { BrandMark } from './components/brand/BrandLogo';
 
 import Login from './pages/Login';
 import Home from './pages/Home';
+import NotFound from './pages/NotFound';
+
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const LiveAlerts = lazy(() => import('./pages/LiveAlerts'));
 const ThreatAnalytics = lazy(() => import('./pages/ThreatAnalytics'));
@@ -27,38 +29,67 @@ class PageErrorBoundary extends React.Component {
     this.state = { failed: false };
   }
 
-  static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
 
   componentDidCatch(error, info) {
     if (import.meta.env.DEV) console.error('[Page] Unable to render:', error, info);
   }
 
   render() {
-    if (this.state.failed) return (
-      <div className="card" role="alert" style={{ maxWidth: 580, margin: '45px auto', textAlign: 'center' }}>
-        <h1 style={{ fontSize: '1.4rem', marginBottom: 12 }}>This page could not be displayed</h1>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 22 }}>An unexpected display issue occurred. You can try reloading, or use the navigation to visit another page.</p>
-        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Reload page</button>
-      </div>
-    );
+    if (this.state.failed) {
+      return (
+        <div className="card" role="alert" style={{ maxWidth: 580, margin: '45px auto', textAlign: 'center' }}>
+          <h1 style={{ fontSize: '1.4rem', marginBottom: 12 }}>This page could not be displayed</h1>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 22 }}>
+            An unexpected display issue occurred. You can try reloading, or use the navigation to visit another page.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+        </div>
+      );
+    }
     return this.props.children;
   }
 }
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return (
-    <div style={{
-      height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--bg-primary)', color: 'var(--accent-blue)',
-      flexDirection: 'column', gap: '1rem'
-    }}>
-      <BrandMark variant="app-icon" size={46} />
-      <div style={{ width: 32, height: 32, border: '2px solid rgba(158,188,233,0.2)', borderTop: '2px solid var(--accent-blue)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-      <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Loading NeuroShield...</span>
-    </div>
-  );
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          height: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-primary)',
+          color: 'var(--accent-blue)',
+          flexDirection: 'column',
+          gap: '1rem',
+        }}
+      >
+        <BrandMark variant="app-icon" size={46} />
+        <div
+          style={{
+            width: 32,
+            height: 32,
+            border: '2px solid rgba(158,188,233,0.2)',
+            borderTop: '2px solid var(--accent-blue)',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+          }}
+        />
+        <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Loading NeuroShield...</span>
+      </div>
+    );
+  }
+
+  return isAuthenticated ? children : <Navigate to="/login" state={{ from: location }} replace />;
 };
 
 const DashboardLayout = () => {
@@ -66,24 +97,46 @@ const DashboardLayout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
 
-  useEffect(() => { document.getElementById('main-content')?.focus({ preventScroll: true }); }, [pathname]);
+  useEffect(() => {
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [pathname]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const closeOnEscape = event => { if (event.key === 'Escape') setMobileOpen(false); };
+    if (!mobileOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [mobileOpen]);
 
   return (
     <div className="app-layout">
-      <a href="#main-content" className="skip-link">Skip to main content</a>
-      <Sidebar collapsed={collapsed && !mobileOpen} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} onToggle={() => setCollapsed(c => !c)} />
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <Sidebar
+        collapsed={collapsed && !mobileOpen}
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        onToggle={() => setCollapsed((c) => !c)}
+      />
       <div className={`main-content ${collapsed ? 'sidebar-collapsed' : ''}`}>
         <Navbar onOpenMenu={() => setMobileOpen(true)} />
         <main id="main-content" className="page-wrapper" tabIndex={-1}>
           <PageErrorBoundary key={pathname}>
-            <Suspense fallback={<div className="page-loading" role="status"><div className="skeleton" style={{ height: 42, width: 250, marginBottom: 25 }}/><div className="stats-grid">{[1,2,3,4].map(i => <div className="skeleton" key={i} style={{ height: 145 }}/>)}</div></div>}>
+            <Suspense
+              fallback={
+                <div className="page-loading" role="status">
+                  <div className="skeleton" style={{ height: 42, width: 250, marginBottom: 25 }} />
+                  <div className="stats-grid">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div className="skeleton" key={i} style={{ height: 145 }} />
+                    ))}
+                  </div>
+                </div>
+              }
+            >
               <Outlet />
             </Suspense>
           </PageErrorBoundary>
@@ -98,14 +151,23 @@ export default function App() {
     <AuthProvider>
       <AlertProvider>
         <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <Toaster position="top-right" toastOptions={{
-            style: { background: '#1E293B', color: '#F8FAFC', border: '1px solid #334155' }
-          }} />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: { background: '#142034', color: '#e4eaf4', border: '1px solid #455b77' },
+            }}
+          />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
 
-            <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
+            <Route
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/alerts" element={<LiveAlerts />} />
               <Route path="/analytics" element={<ThreatAnalytics />} />
@@ -118,7 +180,7 @@ export default function App() {
               <Route path="/settings" element={<Settings />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Router>
       </AlertProvider>

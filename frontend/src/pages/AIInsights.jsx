@@ -33,7 +33,7 @@ function InsightPanel({ alert, insight, onBack }) {
           <div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Source IP</div>
             <div style={{ fontSize: '0.875rem', fontFamily: 'monospace', color: 'var(--accent-blue)' }}>
-              {alert.ip_address || 'N/A'}
+              {alert.ip_address || 'Unknown'}
             </div>
           </div>
           <div>
@@ -264,7 +264,6 @@ export default function AIInsights() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">INTELLIGENCE / ANALYSIS</div>
           <h1>Security Insights &amp; Assistant</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Deterministic 24-hour posture summary, per-alert investigation, and assistant ({summary?.ai_configured ? 'Gemini AI configured' : 'deterministic rule mode'})

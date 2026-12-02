@@ -286,7 +286,6 @@ export default function Applications() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">INTEGRATION / APPLICATIONS</div>
           <h1>Connected Applications</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Register, configure, and monitor applications feeding telemetry into NeuroShield

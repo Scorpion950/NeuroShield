@@ -137,9 +137,8 @@ export default function BlockedIPs() {
     <div style={{ maxWidth: 1120 }}>
       <div className="page-header">
         <div>
-          <div className="console-kicker">RESPONSE / BLOCKED IP RECORDS</div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Shield size={22} style={{ color: 'var(--critical)' }} />
+            <Shield size={21} style={{ color: 'var(--critical)' }} />
             Blocked IPs
           </h1>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 4 }}>

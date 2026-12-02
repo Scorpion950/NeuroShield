@@ -116,8 +116,11 @@ function WorkflowScene({ id, icon: Icon }) {
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('platform');
   const [slide, setSlide] = useState(0);
+  const slideRef = useRef(0);
   const railRef = useRef(null);
+  const programmaticScrollUntilRef = useRef(0);
 
   const ctaPath = isAuthenticated ? '/dashboard' : '/login';
 
@@ -130,40 +133,96 @@ export default function Home() {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
+    const onResize = () => {
+      if (window.innerWidth >= 768) setMenuOpen(false);
+    };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+    };
   }, [menuOpen]);
 
-  const goToSlide = (index) => {
-    const next = Math.max(0, Math.min(WORKFLOWS.length - 1, index));
+  useEffect(() => {
+    const sections = ['platform', 'workflows', 'integration', 'faq']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!sections.length || !('IntersectionObserver' in window)) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target?.id) {
+          setActiveSection(visible.target.id);
+        }
+      },
+      { rootMargin: '-28% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
+    );
+
+    sections.forEach((sec) => observer.observe(sec));
+    return () => observer.disconnect();
+  }, []);
+
+  const getStopOffset = (rail, index) => {
+    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    if (WORKFLOWS.length <= 1 || maxScroll === 0) return 0;
+    return Math.round((index / (WORKFLOWS.length - 1)) * maxScroll);
+  };
+
+  const stepSlide = (delta) => {
+    const next = Math.max(0, Math.min(WORKFLOWS.length - 1, slideRef.current + delta));
     const rail = railRef.current;
-    const target = rail?.children[next];
-    if (rail && target) {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      rail.scrollTo({
-        left: target.offsetLeft,
-        behavior: reduced ? 'auto' : 'smooth',
-      });
-      setSlide(next);
-    }
+    slideRef.current = next;
+    setSlide(next);
+    if (!rail) return;
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    programmaticScrollUntilRef.current = performance.now() + (reduced ? 50 : 550);
+    rail.scrollTo({
+      left: getStopOffset(rail, next),
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  };
+
+  const goToIndex = (index) => {
+    stepSlide(index - slideRef.current);
   };
 
   const handleRailScroll = (e) => {
+    if (performance.now() < programmaticScrollUntilRef.current) return;
     const rail = e.currentTarget;
-    const items = Array.from(rail.children);
-    if (!items.length) return;
+    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    if (maxScroll === 0) return;
+
     const scrollLeft = rail.scrollLeft;
-    if (scrollLeft >= rail.scrollWidth - rail.clientWidth - 4 && scrollLeft > 0) {
-      setSlide(items.length - 1);
-      return;
+    let closestIndex = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < WORKFLOWS.length; i += 1) {
+      const dist = Math.abs(getStopOffset(rail, i) - scrollLeft);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closestIndex = i;
+      }
     }
-    const closest = items.reduce(
-      (best, el, idx) =>
-        Math.abs(el.offsetLeft - scrollLeft) < Math.abs(items[best].offsetLeft - scrollLeft) ? idx : best,
-      0
-    );
-    setSlide(closest);
+    if (closestIndex !== slideRef.current) {
+      slideRef.current = closestIndex;
+      setSlide(closestIndex);
+    }
   };
+
+  useEffect(() => {
+    const handleResize = () => {
+      const rail = railRef.current;
+      if (!rail) return;
+      programmaticScrollUntilRef.current = performance.now() + 120;
+      rail.scrollTo({ left: getStopOffset(rail, slideRef.current), behavior: 'auto' });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   return (
     <div className="ns-home">
@@ -174,8 +233,39 @@ export default function Home() {
       <header className="ns-header">
         <div className="ns-nav">
           <Link className="ns-brand" to="/" aria-label="NeuroShield home" onClick={() => setMenuOpen(false)}>
-            <BrandLogo variant="wordmark" theme="light" size={32} />
+            <BrandLogo variant="wordmark" theme="light" size={30} />
           </Link>
+
+          <nav
+            id="public-nav-links"
+            className={`ns-navlinks ${menuOpen ? 'open' : ''}`.trim()}
+            aria-label="Primary navigation"
+          >
+            <div className="ns-nav-items">
+              {[
+                ['platform', 'Platform'],
+                ['workflows', 'Workflows'],
+                ['integration', 'Integration'],
+                ['faq', 'FAQ'],
+              ].map(([id, label]) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className={activeSection === id ? 'is-active' : undefined}
+                  onClick={() => {
+                    setActiveSection(id);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+            <Link to={ctaPath} className="ns-nav-cta" onClick={() => setMenuOpen(false)}>
+              {isAuthenticated ? 'Console' : 'Sign in'}
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </nav>
 
           <button
             type="button"
@@ -185,31 +275,8 @@ export default function Home() {
             aria-controls="public-nav-links"
             onClick={() => setMenuOpen((prev) => !prev)}
           >
-            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-
-          <nav
-            id="public-nav-links"
-            className={`ns-navlinks ${menuOpen ? 'open' : ''}`.trim()}
-            aria-label="Primary navigation"
-          >
-            <a href="#platform" onClick={() => setMenuOpen(false)}>
-              Platform
-            </a>
-            <a href="#workflows" onClick={() => setMenuOpen(false)}>
-              Workflows
-            </a>
-            <a href="#integration" onClick={() => setMenuOpen(false)}>
-              Integration
-            </a>
-            <a href="#faq" onClick={() => setMenuOpen(false)}>
-              FAQ
-            </a>
-            <Link to={ctaPath} className="ns-nav-cta" onClick={() => setMenuOpen(false)}>
-              {isAuthenticated ? 'Console' : 'Sign in'}
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </nav>
         </div>
       </header>
 
@@ -320,31 +387,51 @@ export default function Home() {
             <ScrollReveal className="ns-heading-row" delay={60}>
               <h2>Built around daily security operations.</h2>
               <div className="ns-slider-controls">
-                <span>
+                <span aria-live="polite">
                   {String(slide + 1).padStart(2, '0')} / {String(WORKFLOWS.length).padStart(2, '0')}
                 </span>
                 <button
                   type="button"
-                  onClick={() => goToSlide(slide - 1)}
+                  onClick={() => stepSlide(-1)}
                   disabled={slide === 0}
                   aria-label="Previous workflow"
                 >
-                  <ArrowLeft size={18} />
+                  <ArrowLeft size={17} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => goToSlide(slide + 1)}
+                  onClick={() => stepSlide(1)}
                   disabled={slide === WORKFLOWS.length - 1}
                   aria-label="Next workflow"
                 >
-                  <ArrowRight size={18} />
+                  <ArrowRight size={17} />
                 </button>
               </div>
             </ScrollReveal>
 
-            <div className="ns-rail" ref={railRef} onScroll={handleRailScroll}>
-              {WORKFLOWS.map(({ id, label, title, text, icon }) => (
-                <article className="ns-case" key={id}>
+            <div
+              className="ns-rail"
+              ref={railRef}
+              onScroll={handleRailScroll}
+              tabIndex={0}
+              role="region"
+              aria-label="Security workflows carousel"
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  stepSlide(1);
+                } else if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  stepSlide(-1);
+                }
+              }}
+            >
+              {WORKFLOWS.map(({ id, label, title, text, icon }, idx) => (
+                <article
+                  className={`ns-case ${slide === idx ? 'is-active' : ''}`.trim()}
+                  key={id}
+                  onClick={() => goToIndex(idx)}
+                >
                   <WorkflowScene id={id} icon={icon} />
                   <div className="ns-case-copy">
                     <small>{label}</small>

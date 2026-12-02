@@ -47,13 +47,14 @@ function detectBruteForce(logEntry) {
 
   if (window.count < config.THREAT_THRESHOLDS.BRUTE_FORCE_ATTEMPTS) return null;
 
+  const displayIp = ip_address || 'Unknown';
   const severity = window.count >= 20 ? 'critical' : window.count >= 10 ? 'high' : 'medium';
   return {
     detected: true,
     attack_type: config.ATTACK_TYPES.BRUTE_FORCE,
     severity,
     title: `Brute Force Attack Detected - ${window.count} Failed Attempts`,
-    description: `${window.count} consecutive failed login attempts detected from IP ${ip_address}${username ? ` targeting account "${username}"` : ''} within the last ${Math.round(config.THREAT_THRESHOLDS.BRUTE_FORCE_WINDOW_MS / 60000)} minutes.`,
+    description: `${window.count} consecutive failed login attempts detected from IP ${displayIp}${username ? ` targeting account "${username}"` : ''} within the last ${Math.round(config.THREAT_THRESHOLDS.BRUTE_FORCE_WINDOW_MS / 60000)} minutes.`,
     metadata: { attempt_count: window.count, unique_ips: [...window.ips], target_usernames: [...window.usernames] },
   };
 }
@@ -86,14 +87,15 @@ function detectSuspiciousLogin(logEntry) {
 
   const isHighConfidence = isTor || suspiciousCountries.includes(country);
   if (flags.length >= 2 || isHighConfidence) {
+    const displayIp = ip_address || 'Unknown';
     const severity = isTor || (isVpn && suspiciousCountries.includes(country)) ? 'high' : 'medium';
     return {
       detected: true,
       attack_type: config.ATTACK_TYPES.SUSPICIOUS_LOGIN,
       severity,
       title: `Suspicious Login Detected for "${username || 'Unknown'}"`,
-      description: `Successful login with suspicious indicators: ${flags.join(', ')}. IP: ${ip_address}, Account: ${username || 'Unknown'}.`,
-      metadata: { flags, country, ip_address, username },
+      description: `Successful login with suspicious indicators: ${flags.join(', ')}. IP: ${displayIp}, Account: ${username || 'Unknown'}.`,
+      metadata: { flags, country, ip_address: ip_address || null, username },
     };
   }
   return null;

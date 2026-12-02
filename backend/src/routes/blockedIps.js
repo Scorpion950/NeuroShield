@@ -1,17 +1,14 @@
 const express = require('express');
-const net = require('net');
 const { randomUUID: uuidv4 } = require('crypto');
 const { query, queryOne, execute } = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
 const { apiKeyAuth } = require('../middleware/apiKeyAuth');
+const { normalizeIp } = require('../utils/security');
 
 const router = express.Router();
 
 function isValidIpTarget(ip) {
-  if (typeof ip !== 'string') return false;
-  const trimmed = ip.trim();
-  if (!trimmed || trimmed.length > 64) return false;
-  return net.isIP(trimmed) !== 0;
+  return Boolean(normalizeIp(ip));
 }
 
 // Allow either API key (for external middleware) or authenticated owner JWT (for console verification)
@@ -59,8 +56,8 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: 'ip_address is required.' });
     }
 
-    const normalizedIp = ip_address.trim();
-    if (!isValidIpTarget(normalizedIp)) {
+    const normalizedIp = normalizeIp(ip_address);
+    if (!normalizedIp) {
       return res.status(400).json({ success: false, message: 'Invalid IPv4 or IPv6 address format.' });
     }
 
@@ -132,8 +129,14 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 // GET /api/blocked-ips/check/:ip
 router.get('/check/:ip', ownerOrApiKeyAuth, async (req, res) => {
   try {
-    const ipParam = decodeURIComponent(req.params.ip || '').trim();
-    if (!isValidIpTarget(ipParam)) {
+    let rawParam = req.params.ip || '';
+    try {
+      rawParam = decodeURIComponent(rawParam);
+    } catch {
+      return res.status(400).json({ success: false, message: 'Invalid IP encoding.' });
+    }
+    const ipParam = normalizeIp(rawParam);
+    if (!ipParam) {
       return res.status(400).json({ success: false, message: 'Invalid IP address.' });
     }
 

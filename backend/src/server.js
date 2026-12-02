@@ -23,8 +23,10 @@ const minibankRoutes = require('./routes/minibank');
 const app = express();
 
 app.disable('x-powered-by');
-if (process.env.VERCEL || process.env.TRUST_PROXY === '1' || process.env.NODE_ENV === 'production') {
+if (process.env.VERCEL || process.env.VERCEL_ENV) {
   app.set('trust proxy', 1);
+} else if (process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 }
 
 const allowedOrigins = [
@@ -93,7 +95,10 @@ async function handleHealthCheck(req, res) {
 app.get('/health', handleHealthCheck);
 app.get('/api/health', handleHealthCheck);
 
+// Ensure dynamic API telemetry responses are never cached by browsers or proxies
 app.use('/api', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
   if (req.path === '/health') return next();
   try {
     await ready();

@@ -169,7 +169,6 @@ export default function Settings() {
     <div style={{ maxWidth: 820 }}>
       <div className="page-header">
         <div>
-          <div className="console-kicker">WORKSPACE / PREFERENCES</div>
           <h1 style={{ marginBottom: '0.25rem' }}>Platform Settings</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Manage owner profile, password rotation, and console preferences

@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   Check,
 } from 'lucide-react';
-import { BrandMark } from '../components/brand/BrandLogo';
+import BrandLogo from '../components/brand/BrandLogo';
 import toast from 'react-hot-toast';
 
 const FEATURES = [
@@ -73,15 +73,7 @@ export default function Login() {
       <aside className="auth-story">
         <div className="auth-story-inner">
           <div className="auth-brand">
-            <span className="brand-symbol">
-              <BrandMark variant="app-icon" size={44} />
-            </span>
-            <span className="brand-copy">
-              <strong>
-                Neuro<span>Shield</span>
-              </strong>
-              <small>SECURITY OPERATIONS</small>
-            </span>
+            <BrandLogo variant="wordmark" theme="dark" size={38} subtitle="SECURITY OPERATIONS" />
           </div>
 
           <div className="auth-story-copy">
@@ -121,15 +113,7 @@ export default function Login() {
 
       <main className="auth-main">
         <div className="auth-mobile-brand">
-          <span className="brand-symbol">
-            <BrandMark variant="app-icon" size={38} />
-          </span>
-          <span className="brand-copy">
-            <strong>
-              Neuro<span>Shield</span>
-            </strong>
-            <small>SECURITY OPERATIONS</small>
-          </span>
+          <BrandLogo variant="wordmark" theme="dark" size={32} subtitle="SECURITY OPERATIONS" />
         </div>
 
         <div className="auth-form-container">

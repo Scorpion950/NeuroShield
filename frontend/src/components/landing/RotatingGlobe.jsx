@@ -215,9 +215,9 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
       <svg className="ns-globe-svg" viewBox="0 0 640 640" fill="none">
         <defs>
           <radialGradient id={`globe-fill-${uid}`} cx="38%" cy="32%" r="68%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-            <stop offset="65%" stopColor="#F1F4F8" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#DCE6F2" stopOpacity="0.72" />
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.65" />
+            <stop offset="65%" stopColor="#EFF4FA" stopOpacity="0.52" />
+            <stop offset="100%" stopColor="#D7E3F1" stopOpacity="0.44" />
           </radialGradient>
         </defs>
 
@@ -226,10 +226,10 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
           cx={CX}
           cy={CY}
           r={294}
-          stroke="#D9E1EB"
+          stroke="#CBD7E7"
           strokeWidth="1"
           strokeDasharray="2 8"
-          opacity="0.9"
+          opacity="0.72"
         />
 
         {/* Subtle tilted orbital meridian ring (empty center) */}
@@ -239,10 +239,10 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
             cy={CY}
             rx={292}
             ry={102}
-            stroke="#9EB3CE"
+            stroke="#94AAC8"
             strokeWidth="1.05"
             strokeDasharray="3 7"
-            opacity="0.75"
+            opacity="0.62"
           />
         </g>
 
@@ -252,12 +252,13 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
           cy={CY}
           r={RADIUS}
           fill={`url(#globe-fill-${uid})`}
-          stroke="#B3C3D9"
-          strokeWidth="1.25"
+          stroke="#B5C5DA"
+          strokeWidth="1.2"
+          opacity="0.82"
         />
 
         {/* Back hemisphere wireframe (subtle pale slate for 3D depth separation) */}
-        <g stroke="#CBD7E7" strokeWidth="0.85" strokeLinecap="round">
+        <g stroke="#CDD9E8" strokeWidth="0.85" strokeLinecap="round" opacity="0.68">
           {Array.from({ length: MERIDIAN_COUNT }).map((_, i) => (
             <path key={`bm-${i}`} ref={(el) => { backMeridianRefs.current[i] = el; }} />
           ))}
@@ -266,17 +267,17 @@ export default function RotatingGlobe({ className = '', pointerSourceRef = null 
           ))}
         </g>
 
-        {/* Front hemisphere wireframe (crisp navy-blue lines) */}
-        <g stroke="#5F80AE" strokeWidth="1.2" strokeLinecap="round" opacity="0.88">
+        {/* Front hemisphere wireframe (crisp restrained slate-blue lines keeping hero copy legible) */}
+        <g stroke="#5F80AE" strokeWidth="1.15" strokeLinecap="round" opacity="0.62">
           {Array.from({ length: MERIDIAN_COUNT }).map((_, i) => (
             <path key={`fm-${i}`} ref={(el) => { frontMeridianRefs.current[i] = el; }} />
           ))}
           {LATITUDE_ANGLES.map((_, i) => (
             <path
               key={`fp-${i}`}
-              stroke={i === 3 ? '#152849' : '#6486B5'}
-              strokeWidth={i === 3 ? '1.35' : '1.1'}
-              opacity={i === 3 ? '0.68' : '0.84'}
+              stroke={i === 3 ? '#2B466E' : '#6486B5'}
+              strokeWidth={i === 3 ? '1.3' : '1.1'}
+              opacity={i === 3 ? '0.52' : '0.62'}
               ref={(el) => { frontParallelRefs.current[i] = el; }}
             />
           ))}

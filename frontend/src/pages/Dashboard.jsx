@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '../components/common/StatCard';
+import ConfirmDialog from '../components/common/ConfirmDialog';
 import ErrorBanner from '../components/common/ErrorBanner';
 import AlertCard from '../components/alerts/AlertCard';
 import {
@@ -9,7 +10,7 @@ import {
   SeverityPieChart,
   AppDistributionChart,
 } from '../components/charts/Charts';
-import { dashboardApi, insightsApi, applicationsApi } from '../api/client';
+import { dashboardApi, insightsApi, applicationsApi, alertsApi } from '../api/client';
 import { useAlerts } from '../context/AlertContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -21,7 +22,6 @@ import {
   TrendingUp,
   Zap,
   Ban,
-  Cpu,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -36,7 +36,15 @@ const STATUS_BADGE = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { liveAlerts, connectionState, syncAlertStatus, reconnect } = useAlerts();
+  const {
+    liveAlerts,
+    connectionState,
+    alertVersion,
+    syncAlertStatus,
+    removeLiveAlert,
+    isRecentlyDeleted,
+    reconnect,
+  } = useAlerts();
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
   const [recentAlerts, setRecentAlerts] = useState([]);
@@ -46,32 +54,43 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const reqSeqRef = useRef(0);
 
   const refreshIntervalSec = Number(user?.preferences?.refreshIntervalSec ?? 30);
 
-  const fetchData = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
-    setError('');
-    try {
-      const [statsRes, alertsRes, trendsRes, healthRes] = await Promise.all([
-        dashboardApi.getStats(),
-        dashboardApi.getRecentAlerts(),
-        insightsApi.getTrends({ hours: 24 }),
-        dashboardApi.getSystemHealth(),
-      ]);
-      setStats(statsRes.stats);
-      setRecentAlerts(alertsRes.alerts || []);
-      setTrends(trendsRes);
-      setHealth(healthRes.health || null);
-    } catch (err) {
-      const msg = err.message || 'Failed to load dashboard telemetry.';
-      setError(msg);
-      if (!isInitial) toast.error(msg);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const fetchData = useCallback(
+    async (isInitial = false) => {
+      const seq = ++reqSeqRef.current;
+      if (isInitial) setLoading(true);
+      setError('');
+      try {
+        const [statsRes, alertsRes, trendsRes, healthRes] = await Promise.all([
+          dashboardApi.getStats(),
+          dashboardApi.getRecentAlerts(),
+          insightsApi.getTrends({ hours: 24 }),
+          dashboardApi.getSystemHealth(),
+        ]);
+        if (seq !== reqSeqRef.current) return;
+        setStats(statsRes.stats);
+        setRecentAlerts((alertsRes.alerts || []).filter((a) => !isRecentlyDeleted(a.id)));
+        setTrends(trendsRes);
+        setHealth(healthRes.health || null);
+      } catch (err) {
+        if (seq !== reqSeqRef.current) return;
+        const msg = err.message || 'Failed to load dashboard telemetry.';
+        setError(msg);
+        if (!isInitial) toast.error(msg);
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [isRecentlyDeleted]
+  );
 
   useEffect(() => {
     fetchData(true);
@@ -90,13 +109,39 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [fetchData, refreshIntervalSec]);
 
+  // Real-time synchronization whenever alerts are created, updated, or deleted anywhere
+  const initialVersionRef = useRef(alertVersion);
+  useEffect(() => {
+    if (alertVersion === initialVersionRef.current) return undefined;
+    const timer = setTimeout(() => fetchData(false), 180);
+    return () => clearTimeout(timer);
+  }, [alertVersion, fetchData]);
+
   const displayAlerts = [...liveAlerts.slice(0, 5), ...recentAlerts]
-    .filter((alert, idx, arr) => arr.findIndex((a) => a.id === alert.id) === idx)
+    .filter((alert, idx, arr) => !isRecentlyDeleted(alert.id) && arr.findIndex((a) => a.id === alert.id) === idx)
     .slice(0, 10);
 
   const handleRefresh = () => {
     setRefreshing(true);
     fetchData(false);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    const target = deleteTarget;
+    setDeleting(true);
+    try {
+      await alertsApi.deleteAlert(target.id);
+      removeLiveAlert([target.id]);
+      setRecentAlerts((prev) => prev.filter((a) => a.id !== target.id));
+      setDeleteTarget(null);
+      toast.success('Alert deleted');
+      await fetchData(false);
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete alert');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const connStatus = STATUS_BADGE[connectionState] || STATUS_BADGE.disconnected;
@@ -105,25 +150,24 @@ export default function Dashboard() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">OPERATIONS / OVERVIEW</div>
           <h1 style={{ marginBottom: '0.25rem' }}>Security Dashboard</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+          <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
             Live application event monitoring, rule-based detections, and system health
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '0.5rem',
-              fontSize: '0.8rem',
+              gap: '0.45rem',
+              fontSize: '0.79rem',
               color: connStatus.color,
             }}
             role="status"
           >
-            <div className={`pulse-dot ${connStatus.dot}`} />
+            <span className={`pulse-dot ${connStatus.dot}`} />
             <span>{connStatus.label}</span>
             {(connectionState === 'failed' || connectionState === 'disconnected') && (
               <button
@@ -154,7 +198,7 @@ export default function Dashboard() {
       )}
 
       {/* Primary KPIs */}
-      <div className="stats-grid" style={{ marginBottom: '1.25rem' }}>
+      <div className="stats-grid" style={{ marginBottom: '1rem' }}>
         <StatCard
           title="Total Alerts (24h)"
           value={stats?.total_alerts_today ?? 0}
@@ -185,45 +229,41 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Secondary Metrics + Platform Health */}
-      <div className="responsive-four" style={{ marginBottom: '1.5rem' }}>
-        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
-          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--accent-green)', fontVariantNumeric: 'tabular-nums' }}>
+      {/* Unified Operations Telemetry Strip */}
+      <div className="metric-strip">
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Resolved Today</span>
+          <strong className="metric-strip-value" style={{ color: 'var(--accent-green)' }}>
             {loading ? '—' : stats?.resolved_today ?? 0}
-          </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Resolved Today</div>
+          </strong>
         </div>
-        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
-          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--medium)', fontVariantNumeric: 'tabular-nums' }}>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Active Alerts</span>
+          <strong className="metric-strip-value" style={{ color: 'var(--medium)' }}>
             {loading ? '—' : stats?.active_alerts ?? 0}
-          </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Active Alerts</div>
+          </strong>
         </div>
-        <div className="card" style={{ textAlign: 'center', padding: '1rem' }}>
-          <div style={{ fontSize: '1.55rem', fontWeight: 750, color: 'var(--accent-blue)', fontVariantNumeric: 'tabular-nums' }}>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Logs Processed (24h)</span>
+          <strong className="metric-strip-value" style={{ color: 'var(--text-bright)' }}>
             {loading ? '—' : stats?.logs_processed_today ?? 0}
-          </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Logs Processed (24h)</div>
+          </strong>
         </div>
-        <div className="card" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div className="stat-icon" style={{ background: 'var(--accent-blue-dim)', width: 38, height: 38, flexShrink: 0 }}>
-            <Cpu size={18} color="var(--accent-blue)" aria-hidden="true" />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 650, color: 'var(--text-bright)' }}>
-              {health ? `${health.detection_engine === 'active' ? 'Engine Operational' : 'Degraded'}` : 'Engine Status'}
-            </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-              {health
-                ? `${health.logs_per_minute ?? 0} logs/min · ${health.ai_provider_configured ? 'Gemini AI configured' : 'Deterministic rules'}`
-                : 'Loading telemetry…'}
-            </div>
-          </div>
+        <div className="metric-strip-cell">
+          <span className="metric-strip-label">Detection Engine</span>
+          <strong style={{ fontSize: '0.92rem', color: 'var(--text-bright)', fontWeight: 650 }}>
+            {health ? (health.detection_engine === 'active' ? 'Operational' : 'Degraded') : 'Checking…'}
+          </strong>
+          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+            {health
+              ? `${health.logs_per_minute ?? 0} logs/min · ${health.ai_provider_configured ? 'Gemini AI ready' : 'Rule-based analysis'}`
+              : 'Loading status'}
+          </span>
         </div>
       </div>
 
       {/* Charts */}
-      <div className="charts-grid" style={{ marginBottom: '1.25rem' }}>
+      <div className="charts-grid" style={{ marginBottom: '1rem' }}>
         <div className="card">
           <div className="card-header">
             <span className="card-title">
@@ -242,7 +282,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="charts-grid" style={{ marginBottom: '1.5rem' }}>
+      <div className="charts-grid" style={{ marginBottom: '1.25rem' }}>
         <div className="card">
           <div className="card-header">
             <span className="card-title">
@@ -265,7 +305,7 @@ export default function Dashboard() {
       <div className="card">
         <div className="card-header">
           <span className="card-title">
-            <div className={`pulse-dot ${connStatus.dot}`} style={{ display: 'inline-block', marginRight: 6 }} />
+            <span className={`pulse-dot ${connStatus.dot}`} />
             Recent &amp; Live Alerts
           </span>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -273,7 +313,7 @@ export default function Dashboard() {
               <select
                 className="input"
                 aria-label="Filter recent alerts by application"
-                style={{ width: 'auto', padding: '0.35rem 0.65rem', fontSize: '0.8rem', minHeight: 36 }}
+                style={{ width: 'auto', padding: '0.32rem 0.65rem', fontSize: '0.8rem', minHeight: 36 }}
                 value={appFilter}
                 onChange={(e) => setAppFilter(e.target.value)}
               >
@@ -301,7 +341,7 @@ export default function Dashboard() {
 
           if (loading) {
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="skeleton" style={{ height: 92 }} />
                 ))}
@@ -312,7 +352,7 @@ export default function Dashboard() {
           return filtered.length === 0 ? (
             <div className="empty-state">
               <div className="empty-state-icon">
-                <Shield size={40} strokeWidth={1.6} />
+                <Shield size={36} strokeWidth={1.6} />
               </div>
               <h3>{appFilter ? `No threats from ${appFilter}` : 'No alerts recorded'}</h3>
               <p>Incoming detections from monitored applications and the MiniBank lab will appear here.</p>
@@ -323,11 +363,13 @@ export default function Dashboard() {
                 <AlertCard
                   key={alert.id}
                   alert={alert}
+                  disabled={deleting}
                   onStatusChange={(id, status) => {
                     setRecentAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
                     syncAlertStatus(id, status);
-                    setTimeout(() => fetchData(false), 600);
+                    fetchData(false);
                   }}
+                  onDelete={(item) => setDeleteTarget(item)}
                   onViewInsight={(item) => navigate(`/insights?alertId=${item.id}`)}
                 />
               ))}
@@ -335,6 +377,21 @@ export default function Dashboard() {
           );
         })()}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete alert?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" from the database? Raw ingested logs remain intact.`
+            : ''
+        }
+        confirmLabel="Delete Alert"
+        variant="danger"
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

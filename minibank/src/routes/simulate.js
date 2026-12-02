@@ -2,10 +2,18 @@ const express = require('express');
 const { sendLog } = require('../services/logForwarder');
 const router = express.Router();
 
-const ATTACK_IPS = [
-  '185.220.101.45', '94.102.49.190', '45.141.84.120',
-  '185.107.56.33', '92.63.197.48', '162.247.74.74',
-  '198.96.155.3', '199.249.230.87', '103.28.52.93', '91.108.4.44'
+// RFC 5737 documentation IP ranges strictly reserved for synthetic test scenarios
+const SIMULATED_ATTACK_IPS = [
+  '198.51.100.14',
+  '198.51.100.42',
+  '198.51.100.77',
+  '203.0.113.19',
+  '203.0.113.53',
+  '203.0.113.88',
+  '203.0.113.124',
+  '192.0.2.31',
+  '192.0.2.64',
+  '192.0.2.98',
 ];
 
 const ATTACK_USERNAMES = ['admin', 'root', 'administrator', 'john.doe', 'jane.smith', 'system', 'sa', 'postgres'];
@@ -15,25 +23,27 @@ const SQL_PAYLOADS = [
   "' UNION SELECT username, password FROM users --",
   "admin'--",
   "1; EXEC xp_cmdshell('whoami')--",
-  "' OR '1'='1'; SELECT * FROM accounts--"
+  "' OR '1'='1'; SELECT * FROM accounts--",
 ];
 
-const COUNTRIES = ['CN', 'RU', 'KP', 'IR', 'US', 'DE', 'IN'];
-
-function randomFrom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-function randomIp() { return ATTACK_IPS[Math.floor(Math.random() * ATTACK_IPS.length)]; }
-function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function randomFrom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+function randomSimIp() {
+  return randomFrom(SIMULATED_ATTACK_IPS);
+}
+function delay(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 // POST /simulate/brute-force
 router.post('/brute-force', async (req, res) => {
-  const { attempts = 10, username = 'admin', interval_ms = 200 } = req.body;
-  const ip = randomIp();
-  const count = Math.min(parseInt(attempts), 50);
+  const { attempts = 10, username = 'admin', interval_ms = 200 } = req.body || {};
+  const ip = randomSimIp();
+  const count = Math.min(Math.max(1, parseInt(attempts, 10) || 10), 50);
 
-  res.json({ success: true, message: `Starting brute force simulation: ${count} attempts on "${username}"`, ip });
+  res.json({ success: true, message: `Starting brute force simulation: ${count} attempts on "${username}"`, ip, is_simulated: true });
 
-  // Run in background
   (async () => {
     for (let i = 0; i < count; i++) {
       await sendLog({
@@ -45,20 +55,20 @@ router.post('/brute-force', async (req, res) => {
         method: 'POST',
         status_code: 401,
         payload: { username, password: `attempt_${i + 1}` },
-        metadata: { attempt_number: i + 1, attack_type: 'brute_force' }
+        metadata: { attempt_number: i + 1, attack_type: 'brute_force', is_simulated: true, ip_source: 'simulated_scenario' },
       });
-      await delay(parseInt(interval_ms));
+      await delay(parseInt(interval_ms, 10) || 200);
     }
   })();
 });
 
 // POST /simulate/sql-injection
 router.post('/sql-injection', async (req, res) => {
-  const { target_endpoint = '/api/balance', count = 5 } = req.body;
-  const ip = randomIp();
-  const attackCount = Math.min(parseInt(count), 20);
+  const { target_endpoint = '/api/balance', count = 5 } = req.body || {};
+  const ip = randomSimIp();
+  const attackCount = Math.min(Math.max(1, parseInt(count, 10) || 5), 20);
 
-  res.json({ success: true, message: `Simulating ${attackCount} SQL injection attempts on ${target_endpoint}`, ip });
+  res.json({ success: true, message: `Simulating ${attackCount} SQL injection attempts on ${target_endpoint}`, ip, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < attackCount; i++) {
@@ -72,7 +82,7 @@ router.post('/sql-injection', async (req, res) => {
         method: 'POST',
         status_code: 400,
         payload: { account: payload, query: payload },
-        metadata: { attack_type: 'sql_injection', payload_preview: payload.substring(0, 50) }
+        metadata: { attack_type: 'sql_injection', payload_preview: payload.substring(0, 50), is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(300);
     }
@@ -81,11 +91,11 @@ router.post('/sql-injection', async (req, res) => {
 
 // POST /simulate/suspicious-login
 router.post('/suspicious-login', async (req, res) => {
-  const { username = 'john.doe', country = 'RU', count = 3 } = req.body;
-  const ip = randomIp();
-  const loginCount = Math.min(parseInt(count), 10);
+  const { username = 'john.doe', country = 'RU', count = 3 } = req.body || {};
+  const ip = randomSimIp();
+  const loginCount = Math.min(Math.max(1, parseInt(count, 10) || 3), 10);
 
-  res.json({ success: true, message: `Simulating ${loginCount} suspicious logins for "${username}" from ${country}`, ip });
+  res.json({ success: true, message: `Simulating ${loginCount} suspicious logins for "${username}" from ${country}`, ip, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < loginCount; i++) {
@@ -102,8 +112,10 @@ router.post('/suspicious-login', async (req, res) => {
           new_device: true,
           new_location: true,
           vpn: Math.random() > 0.5,
-          tor: Math.random() > 0.8
-        }
+          tor: Math.random() > 0.8,
+          is_simulated: true,
+          ip_source: 'simulated_scenario',
+        },
       });
       await delay(500);
     }
@@ -112,11 +124,11 @@ router.post('/suspicious-login', async (req, res) => {
 
 // POST /simulate/api-abuse
 router.post('/api-abuse', async (req, res) => {
-  const { requests = 60, endpoint = '/api/transactions' } = req.body;
-  const ip = randomIp();
-  const reqCount = Math.min(parseInt(requests), 200);
+  const { requests = 60, endpoint = '/api/transactions' } = req.body || {};
+  const ip = randomSimIp();
+  const reqCount = Math.min(Math.max(1, parseInt(requests, 10) || 60), 200);
 
-  res.json({ success: true, message: `Simulating API abuse: ${reqCount} rapid requests to ${endpoint}`, ip });
+  res.json({ success: true, message: `Simulating API abuse: ${reqCount} rapid requests to ${endpoint}`, ip, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < reqCount; i++) {
@@ -128,7 +140,7 @@ router.post('/api-abuse', async (req, res) => {
         endpoint,
         method: 'GET',
         status_code: 200,
-        metadata: { request_index: i + 1, automated: true }
+        metadata: { request_index: i + 1, automated: true, is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(50);
     }
@@ -137,25 +149,25 @@ router.post('/api-abuse', async (req, res) => {
 
 // POST /simulate/unauthorized-admin
 router.post('/unauthorized-admin', async (req, res) => {
-  const { username = 'john.doe', count = 5 } = req.body;
-  const ip = randomIp();
+  const { username = 'john.doe', count = 5 } = req.body || {};
+  const ip = randomSimIp();
   const adminPaths = ['/admin/dashboard', '/admin/users', '/admin/settings', '/admin/logs', '/management/panel'];
-  const attemptCount = Math.min(parseInt(count), 15);
+  const attemptCount = Math.min(Math.max(1, parseInt(count, 10) || 5), 15);
 
-  res.json({ success: true, message: `Simulating ${attemptCount} unauthorized admin access attempts for "${username}"`, ip });
+  res.json({ success: true, message: `Simulating ${attemptCount} unauthorized admin access attempts for "${username}"`, ip, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < attemptCount; i++) {
-      const path = adminPaths[i % adminPaths.length];
+      const targetPath = adminPaths[i % adminPaths.length];
       await sendLog({
         level: 'error',
-        message: `Unauthorized admin access attempt to "${path}" by user "${username}"`,
+        message: `Unauthorized admin access attempt to "${targetPath}" by user "${username}"`,
         ip_address: ip,
         username,
-        endpoint: path,
+        endpoint: targetPath,
         method: 'GET',
         status_code: 403,
-        metadata: { access_denied: true, attempted_resource: path }
+        metadata: { access_denied: true, attempted_resource: targetPath, is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(400);
     }
@@ -164,17 +176,17 @@ router.post('/unauthorized-admin', async (req, res) => {
 
 // POST /simulate/privilege-escalation
 router.post('/privilege-escalation', async (req, res) => {
-  const { username = 'bob.wilson' } = req.body;
-  const ip = randomIp();
+  const { username = 'bob.wilson' } = req.body || {};
+  const ip = randomSimIp();
 
-  res.json({ success: true, message: `Simulating privilege escalation attempt by "${username}"`, ip });
+  res.json({ success: true, message: `Simulating privilege escalation attempt by "${username}"`, ip, is_simulated: true });
 
   (async () => {
     const escalationPayloads = [
       { role: 'admin', isAdmin: true, username },
       { user_type: 'admin', escalate: true, grant_admin: 1 },
       { sudo: true, promote: 'superadmin', role: 'superadmin' },
-      { change_role: 'admin', admin: '1', privilege: 'escalate' }
+      { change_role: 'admin', admin: '1', privilege: 'escalate' },
     ];
     for (const payload of escalationPayloads) {
       await sendLog({
@@ -186,7 +198,7 @@ router.post('/privilege-escalation', async (req, res) => {
         method: 'PUT',
         status_code: 403,
         payload,
-        metadata: { privilege_escalation: true, target_role: 'admin' }
+        metadata: { privilege_escalation: true, target_role: 'admin', is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(300);
     }
@@ -195,12 +207,12 @@ router.post('/privilege-escalation', async (req, res) => {
 
 // POST /simulate/abnormal-behavior
 router.post('/abnormal-behavior', async (req, res) => {
-  const { username = 'jane.smith', requests = 40 } = req.body;
-  const ips = [randomIp(), randomIp(), randomIp()];
+  const { username = 'jane.smith', requests = 40 } = req.body || {};
+  const ips = [randomSimIp(), randomSimIp(), randomSimIp()];
   const endpoints = ['/api/balance', '/api/transactions', '/api/transfer', '/admin', '/api/accounts', '/api/loans'];
-  const reqCount = Math.min(parseInt(requests), 60);
+  const reqCount = Math.min(Math.max(1, parseInt(requests, 10) || 40), 60);
 
-  res.json({ success: true, message: `Simulating abnormal behavior for "${username}": ${reqCount} requests from multiple IPs`, ips });
+  res.json({ success: true, message: `Simulating abnormal behavior for "${username}": ${reqCount} requests from multiple IPs`, ips, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < reqCount; i++) {
@@ -212,7 +224,7 @@ router.post('/abnormal-behavior', async (req, res) => {
         endpoint: endpoints[i % endpoints.length],
         method: i % 3 === 0 ? 'POST' : 'GET',
         status_code: 200,
-        metadata: { after_hours: true, multiple_locations: true, automated_pattern: true }
+        metadata: { after_hours: true, multiple_locations: true, automated_pattern: true, is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(100);
     }
@@ -221,14 +233,14 @@ router.post('/abnormal-behavior', async (req, res) => {
 
 // POST /simulate/credential-stuffing
 router.post('/credential-stuffing', async (req, res) => {
-  const { count = 20 } = req.body;
-  const stuffCount = Math.min(parseInt(count), 50);
+  const { count = 20 } = req.body || {};
+  const stuffCount = Math.min(Math.max(1, parseInt(count, 10) || 20), 50);
 
-  res.json({ success: true, message: `Simulating credential stuffing: ${stuffCount} attempts from different IPs` });
+  res.json({ success: true, message: `Simulating credential stuffing: ${stuffCount} attempts from different IPs`, is_simulated: true });
 
   (async () => {
     for (let i = 0; i < stuffCount; i++) {
-      const ip = ATTACK_IPS[i % ATTACK_IPS.length];
+      const ip = SIMULATED_ATTACK_IPS[i % SIMULATED_ATTACK_IPS.length];
       const username = ATTACK_USERNAMES[i % ATTACK_USERNAMES.length];
       await sendLog({
         level: 'warn',
@@ -239,7 +251,7 @@ router.post('/credential-stuffing', async (req, res) => {
         method: 'POST',
         status_code: 401,
         payload: { username, password: `leaked_pass_${i}` },
-        metadata: { credential_stuffing: true, from_breach_db: true }
+        metadata: { credential_stuffing: true, from_breach_db: true, is_simulated: true, ip_source: 'simulated_scenario' },
       });
       await delay(200);
     }
@@ -248,36 +260,71 @@ router.post('/credential-stuffing', async (req, res) => {
 
 // POST /simulate/all - Run all attack scenarios
 router.post('/all', async (req, res) => {
-  res.json({ success: true, message: 'Starting comprehensive attack simulation - all scenarios will run sequentially' });
+  res.json({ success: true, message: 'Starting comprehensive attack simulation - all scenarios will run sequentially', is_simulated: true });
 
   (async () => {
-    // Small delay between attack types
-    const scenarios = [
-      { type: 'brute-force', fn: () => fetch(`http://localhost:${process.env.PORT || 5001}/simulate/brute-force`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ attempts: 8 }) }) },
-    ];
-
-    // Direct simulation instead of calling own endpoints
     const runBrute = async () => {
-      const ip = randomIp(); const user = 'admin';
+      const ip = randomSimIp();
+      const user = 'admin';
       for (let i = 0; i < 8; i++) {
-        await sendLog({ level: 'warn', message: `Failed login attempt ${i + 1} for "${user}"`, ip_address: ip, username: user, endpoint: '/auth/login', method: 'POST', status_code: 401, payload: { username: user } });
+        await sendLog({
+          level: 'warn',
+          message: `Failed login attempt ${i + 1} for "${user}"`,
+          ip_address: ip,
+          username: user,
+          endpoint: '/auth/login',
+          method: 'POST',
+          status_code: 401,
+          payload: { username: user },
+          metadata: { is_simulated: true, ip_source: 'simulated_scenario' },
+        });
         await delay(150);
       }
     };
     const runSQLi = async () => {
-      const ip = randomIp();
+      const ip = randomSimIp();
       for (let i = 0; i < 3; i++) {
-        await sendLog({ level: 'error', message: 'SQL injection attempt on /api/balance', ip_address: ip, username: 'anonymous', endpoint: '/api/balance', method: 'GET', status_code: 400, payload: { account: SQL_PAYLOADS[i] } });
+        await sendLog({
+          level: 'error',
+          message: 'SQL injection attempt on /api/balance',
+          ip_address: ip,
+          username: 'anonymous',
+          endpoint: '/api/balance',
+          method: 'GET',
+          status_code: 400,
+          payload: { account: SQL_PAYLOADS[i] },
+          metadata: { is_simulated: true, ip_source: 'simulated_scenario' },
+        });
         await delay(300);
       }
     };
     const runPrivEsc = async () => {
-      const ip = randomIp(); const user = 'bob.wilson';
-      await sendLog({ level: 'critical', message: `Privilege escalation by "${user}"`, ip_address: ip, username: user, endpoint: '/api/users/profile', method: 'PUT', status_code: 403, payload: { role: 'admin', isAdmin: true } });
+      const ip = randomSimIp();
+      const user = 'bob.wilson';
+      await sendLog({
+        level: 'critical',
+        message: `Privilege escalation by "${user}"`,
+        ip_address: ip,
+        username: user,
+        endpoint: '/api/users/profile',
+        method: 'PUT',
+        status_code: 403,
+        payload: { role: 'admin', isAdmin: true },
+        metadata: { is_simulated: true, ip_source: 'simulated_scenario' },
+      });
     };
     const runSuspLogin = async () => {
-      const ip = randomIp();
-      await sendLog({ level: 'warn', message: 'Suspicious login from CN', ip_address: ip, username: 'john.doe', endpoint: '/auth/login', method: 'POST', status_code: 200, metadata: { country: 'CN', new_device: true, tor: true } });
+      const ip = randomSimIp();
+      await sendLog({
+        level: 'warn',
+        message: 'Suspicious login from CN',
+        ip_address: ip,
+        username: 'john.doe',
+        endpoint: '/auth/login',
+        method: 'POST',
+        status_code: 200,
+        metadata: { country: 'CN', new_device: true, tor: true, is_simulated: true, ip_source: 'simulated_scenario' },
+      });
     };
 
     await runBrute();

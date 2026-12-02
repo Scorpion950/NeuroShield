@@ -17,7 +17,7 @@ import {
   X,
   RadioTower,
 } from 'lucide-react';
-import { BrandMark } from '../brand/BrandLogo';
+import BrandLogo from '../brand/BrandLogo';
 
 const NAV_GROUPS = [
   {
@@ -71,26 +71,22 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
       >
         <div className="sidebar-logo">
           <NavLink className="brand-link" to="/dashboard" aria-label="NeuroShield dashboard" onClick={onClose}>
-            <span className="brand-symbol">
-              <BrandMark variant="app-icon" size={38} />
-            </span>
-            {!collapsed && (
-              <span className="brand-copy">
-                <strong>
-                  Neuro<span>Shield</span>
-                </strong>
-                <small>SECURITY OPERATIONS</small>
-              </span>
+            {collapsed ? (
+              <BrandLogo variant="mark" theme="dark" size={28} />
+            ) : (
+              <BrandLogo variant="wordmark" theme="dark" size={30} subtitle="SECURITY OPERATIONS" />
             )}
           </NavLink>
-          <button
-            type="button"
-            className="mobile-close icon-control"
-            onClick={onClose}
-            aria-label="Close navigation"
-          >
-            <X size={20} />
-          </button>
+          {mobileOpen && (
+            <button
+              type="button"
+              className="mobile-close icon-control"
+              onClick={onClose}
+              aria-label="Close navigation"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         <nav className="sidebar-nav" aria-label="Main sections">

@@ -18,13 +18,13 @@ import { format } from 'date-fns';
 import { BarChart3, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
 
 const SEVERITY_COLORS = {
-  critical: '#ff8586',
-  high: '#ffaf7d',
-  medium: '#efc575',
-  low: '#67dca9',
+  critical: '#e56b6f',
+  high: '#e6955c',
+  medium: '#d9b05b',
+  low: '#4db884',
 };
 
-const CHART_COLORS = ['#9ebce9', '#67dca9', '#efc575', '#ffaf7d', '#b6b1ef', '#76a5d4', '#ff8586'];
+const CHART_COLORS = ['#7b9ec7', '#4db884', '#d9b05b', '#e6955c', '#9f98db', '#5d81ad', '#e56b6f'];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -82,7 +82,7 @@ export function SeverityTimelineChart({ data }) {
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(158, 188, 233, 0.12)" />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.06)" />
         <XAxis dataKey="time" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
         <Tooltip content={<CustomTooltip />} />
@@ -119,7 +119,7 @@ export function AttackTypeChart({ data }) {
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart data={formatted} margin={{ top: 8, right: 12, left: -10, bottom: 4 }} layout="vertical">
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(158, 188, 233, 0.12)" horizontal={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.06)" horizontal={false} />
         <XAxis allowDecimals={false} type="number" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis dataKey="name" type="category" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} width={120} />
         <Tooltip content={<CustomTooltip />} />
@@ -208,7 +208,7 @@ export function AppDistributionChart({ data }) {
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={formatted} margin={{ top: 8, right: 12, left: -16, bottom: 4 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(158, 188, 233, 0.12)" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.06)" vertical={false} />
         <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
         <Tooltip content={<CustomTooltip />} />

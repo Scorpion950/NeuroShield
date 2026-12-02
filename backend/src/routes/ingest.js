@@ -4,11 +4,22 @@ const { apiKeyAuth } = require('../middleware/apiKeyAuth');
 const { ingestLog, broadcastAlert } = require('../services/threatDetection');
 const { queryOne, execute } = require('../config/database');
 const { generateAIExplanation } = require('../services/aiProcessor');
-const { safeJsonParse } = require('../utils/security');
+const { safeJsonParse, normalizeIp, extractClientIp } = require('../utils/security');
 
 const router = express.Router();
 const VALID_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
 const VALID_LEVELS = new Set(['debug', 'info', 'warn', 'warning', 'error', 'critical']);
+
+function buildIngestMetadata(rawMeta, observerIpInfo, normalizedClientIp) {
+  const baseMeta = rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta) ? { ...rawMeta } : {};
+  const isSimulated = Boolean(baseMeta.is_simulated);
+  return {
+    ...baseMeta,
+    is_simulated: isSimulated,
+    ip_source: isSimulated ? 'simulated_scenario' : normalizedClientIp ? baseMeta.ip_source || 'reported_by_app' : 'unknown',
+    ...(observerIpInfo?.ip ? { ingestion_source_ip: observerIpInfo.ip, ingestion_ip_origin: observerIpInfo.source } : {}),
+  };
+}
 
 // GET /api/ingest/verify - Verify API key without creating a log or alert
 router.get('/verify', apiKeyAuth, (req, res) => {
@@ -29,24 +40,28 @@ router.post('/log', apiKeyAuth, async (req, res) => {
     }
 
     const normalizedLevel = typeof level === 'string' && VALID_LEVELS.has(level.toLowerCase()) ? level.toLowerCase() : 'info';
-    const parsedStatus = status_code !== undefined && status_code !== null && status_code !== ''
-      ? Number.parseInt(status_code, 10)
-      : null;
+    const parsedStatus =
+      status_code !== undefined && status_code !== null && status_code !== ''
+        ? Number.parseInt(status_code, 10)
+        : null;
 
     if (parsedStatus !== null && (!Number.isInteger(parsedStatus) || parsedStatus < 100 || parsedStatus > 599)) {
       return res.status(400).json({ success: false, message: 'Invalid status_code (expected HTTP status 100–599).' });
     }
 
+    const observerIpInfo = extractClientIp(req);
+    const normalizedClientIp = normalizeIp(ip_address);
+
     const logEntry = {
       level: normalizedLevel,
       message: message.trim(),
-      ip_address: typeof ip_address === 'string' ? ip_address.trim().slice(0, 64) : null,
+      ip_address: normalizedClientIp,
       username: typeof username === 'string' ? username.trim().slice(0, 120) : null,
       endpoint: typeof endpoint === 'string' ? endpoint.trim().slice(0, 500) : null,
       method: typeof method === 'string' ? method.trim().toUpperCase().slice(0, 16) : null,
       status_code: parsedStatus,
       payload,
-      metadata,
+      metadata: buildIngestMetadata(metadata, observerIpInfo, normalizedClientIp),
       source_app: req.sourceApp?.name,
       application_id: req.sourceApp?.id,
     };
@@ -81,18 +96,21 @@ router.post('/batch', apiKeyAuth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Each log must include a valid message (1–20000 characters).' });
     }
 
+    const observerIpInfo = extractClientIp(req);
     const results = [];
     let totalThreats = 0;
 
     for (const log of logs) {
+      const normalizedClientIp = normalizeIp(log.ip_address);
       const logEntry = {
         ...log,
         message: log.message.trim(),
         level: typeof log.level === 'string' && VALID_LEVELS.has(log.level.toLowerCase()) ? log.level.toLowerCase() : 'info',
-        ip_address: typeof log.ip_address === 'string' ? log.ip_address.trim().slice(0, 64) : null,
+        ip_address: normalizedClientIp,
         username: typeof log.username === 'string' ? log.username.trim().slice(0, 120) : null,
         endpoint: typeof log.endpoint === 'string' ? log.endpoint.trim().slice(0, 500) : null,
         method: typeof log.method === 'string' ? log.method.trim().toUpperCase().slice(0, 16) : null,
+        metadata: buildIngestMetadata(log.metadata, observerIpInfo, normalizedClientIp),
         source_app: req.sourceApp?.name,
         application_id: req.sourceApp?.id,
       };
@@ -130,6 +148,9 @@ router.post('/event', apiKeyAuth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid severity (expected critical, high, medium, or low).' });
     }
 
+    const observerIpInfo = extractClientIp(req);
+    const normalizedClientIp = normalizeIp(ip_address);
+
     const alertId = uuidv4();
     const alertData = {
       id: alertId,
@@ -137,13 +158,13 @@ router.post('/event', apiKeyAuth, async (req, res) => {
       description: typeof description === 'string' ? description.trim().slice(0, 4000) : '',
       severity: normalizedSeverity,
       attack_type: event_type.trim(),
-      ip_address: typeof ip_address === 'string' ? ip_address.trim().slice(0, 64) : null,
+      ip_address: normalizedClientIp,
       username: typeof username === 'string' ? username.trim().slice(0, 120) : null,
       endpoint: typeof endpoint === 'string' ? endpoint.trim().slice(0, 500) : null,
       source_app: req.sourceApp?.name,
       source_app_id: req.sourceApp?.id,
       created_at: new Date().toISOString(),
-      metadata: metadata && typeof metadata === 'object' ? metadata : {},
+      metadata: buildIngestMetadata(metadata, observerIpInfo, normalizedClientIp),
     };
 
     const aiResult = generateAIExplanation(alertData);

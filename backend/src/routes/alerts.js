@@ -2,9 +2,23 @@ const express = require('express');
 const { query, queryOne, execute } = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
 const { parsePositiveInt, safeJsonParse } = require('../utils/security');
+const { broadcastEvent } = require('../services/threatDetection');
 
 const router = express.Router();
 const VALID_STATUSES = new Set(['active', 'investigating', 'resolved', 'false_positive']);
+
+async function syncAppCountersForAlertRows(rows) {
+  const appIds = [...new Set((rows || []).map((r) => r?.source_app_id).filter(Boolean))];
+  for (const appId of appIds) {
+    await execute(
+      `UPDATE applications
+       SET total_alerts = (SELECT COUNT(*)::int FROM alerts WHERE source_app_id = $1),
+           critical_alerts = (SELECT COUNT(*)::int FROM alerts WHERE source_app_id = $1 AND severity = 'critical')
+       WHERE id = $1`,
+      [appId]
+    ).catch(() => {});
+  }
+}
 
 // GET /api/alerts
 router.get('/', authMiddleware, async (req, res) => {
@@ -112,7 +126,8 @@ router.patch('/:id/status', authMiddleware, async (req, res) => {
     if (!result.rowCount) {
       return res.status(404).json({ success: false, message: 'Alert not found.' });
     }
-    return res.json({ success: true, message: 'Alert status updated.' });
+    broadcastEvent('alerts_updated', { ids: [req.params.id], status });
+    return res.json({ success: true, message: 'Alert status updated.', id: req.params.id, status });
   } catch (err) {
     console.error('[Alerts] PATCH status error:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to update alert.' });
@@ -127,35 +142,61 @@ router.post('/bulk-action', authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: 'A non-empty array of valid alert IDs (max 200) is required.' });
     }
 
-    const placeholders = ids.map((_, i) => `$${i + 1}`).join(',');
+    const uniqueIds = [...new Set(ids)];
+    const placeholders = uniqueIds.map((_, i) => `$${i + 1}`).join(',');
+    let affectedCount = 0;
 
     if (action === 'update_status') {
       if (!VALID_STATUSES.has(status)) {
         return res.status(400).json({ success: false, message: 'Valid target status required for update_status.' });
       }
+      let result;
       if (status === 'resolved') {
-        await execute(
-          `UPDATE alerts SET status = $${ids.length + 1}, is_false_positive = 0, updated_at = NOW(), resolved_at = NOW(), resolved_by = $${ids.length + 2} WHERE id IN (${placeholders})`,
-          [...ids, status, req.user.username]
+        result = await execute(
+          `UPDATE alerts SET status = $${uniqueIds.length + 1}, is_false_positive = 0, updated_at = NOW(), resolved_at = NOW(), resolved_by = $${uniqueIds.length + 2} WHERE id IN (${placeholders})`,
+          [...uniqueIds, status, req.user.username]
         );
       } else {
-        await execute(
-          `UPDATE alerts SET status = $${ids.length + 1}, is_false_positive = 0, updated_at = NOW(), resolved_at = NULL, resolved_by = NULL WHERE id IN (${placeholders})`,
-          [...ids, status]
+        result = await execute(
+          `UPDATE alerts SET status = $${uniqueIds.length + 1}, is_false_positive = 0, updated_at = NOW(), resolved_at = NULL, resolved_by = NULL WHERE id IN (${placeholders})`,
+          [...uniqueIds, status]
         );
       }
+      affectedCount = result.rowCount || 0;
+      if (affectedCount > 0) {
+        broadcastEvent('alerts_updated', { ids: uniqueIds, status });
+      }
     } else if (action === 'delete') {
-      await execute(`DELETE FROM alerts WHERE id IN (${placeholders})`, ids);
+      const existingRows = await query(
+        `SELECT id, source_app_id, severity FROM alerts WHERE id IN (${placeholders})`,
+        uniqueIds
+      ).catch(() => []);
+      const result = await execute(`DELETE FROM alerts WHERE id IN (${placeholders})`, uniqueIds);
+      affectedCount = result.rowCount || 0;
+      if (affectedCount === 0) {
+        return res.status(404).json({ success: false, message: 'No matching alerts found to delete.' });
+      }
+      await syncAppCountersForAlertRows(existingRows);
+      broadcastEvent('alerts_deleted', { ids: uniqueIds });
     } else if (action === 'mark_false_positive') {
-      await execute(
+      const result = await execute(
         `UPDATE alerts SET is_false_positive = 1, status = 'false_positive', updated_at = NOW() WHERE id IN (${placeholders})`,
-        ids
+        uniqueIds
       );
+      affectedCount = result.rowCount || 0;
+      if (affectedCount > 0) {
+        broadcastEvent('alerts_updated', { ids: uniqueIds, status: 'false_positive' });
+      }
     } else {
       return res.status(400).json({ success: false, message: 'Invalid bulk action.' });
     }
 
-    return res.json({ success: true, message: `Bulk action "${action}" applied to ${ids.length} alert(s).` });
+    return res.json({
+      success: true,
+      message: `Applied "${action}" to ${affectedCount} alert(s).`,
+      deletedIds: action === 'delete' ? uniqueIds : [],
+      affectedCount,
+    });
   } catch (err) {
     console.error('[Alerts] Bulk action error:', err.message);
     return res.status(500).json({ success: false, message: 'Bulk action failed.' });
@@ -165,11 +206,14 @@ router.post('/bulk-action', authMiddleware, async (req, res) => {
 // DELETE /api/alerts/:id
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
+    const existing = await queryOne('SELECT id, source_app_id, severity FROM alerts WHERE id = $1', [req.params.id]);
     const result = await execute('DELETE FROM alerts WHERE id = $1', [req.params.id]);
     if (!result.rowCount) {
       return res.status(404).json({ success: false, message: 'Alert not found.' });
     }
-    return res.json({ success: true, message: 'Alert deleted.' });
+    await syncAppCountersForAlertRows(existing ? [existing] : []);
+    broadcastEvent('alerts_deleted', { ids: [req.params.id] });
+    return res.json({ success: true, message: 'Alert deleted.', deletedIds: [req.params.id] });
   } catch (err) {
     console.error('[Alerts] DELETE error:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to delete alert.' });

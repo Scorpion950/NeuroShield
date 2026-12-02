@@ -125,7 +125,6 @@ export default function ThreatAnalytics() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">DETECTION / ANALYTICS</div>
           <h1>Threat Analytics</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             {loading ? 'Loading metrics…' : `${totalAlertsInWindow} alert(s) matching current window and filters`}

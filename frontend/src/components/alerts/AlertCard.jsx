@@ -17,16 +17,17 @@ import {
   Lightbulb,
   FilePlus2,
   Ban,
+  Trash2,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { alertsApi, blockedIpsApi } from '../../api/client';
 import toast from 'react-hot-toast';
 
 const SEVERITY_CONFIG = {
-  critical: { label: 'Critical', class: 'badge-critical', dot: '#ff8586' },
-  high: { label: 'High', class: 'badge-high', dot: '#ffaf7d' },
-  medium: { label: 'Medium', class: 'badge-medium', dot: '#efc575' },
-  low: { label: 'Low', class: 'badge-low', dot: '#67dca9' },
+  critical: { label: 'Critical', class: 'badge-critical', dot: 'var(--critical)' },
+  high: { label: 'High', class: 'badge-high', dot: 'var(--high)' },
+  medium: { label: 'Medium', class: 'badge-medium', dot: 'var(--medium)' },
+  low: { label: 'Low', class: 'badge-low', dot: 'var(--low)' },
 };
 
 const STATUS_CONFIG = {
@@ -45,7 +46,32 @@ export function parseTimestampSafe(ts) {
   return Number.isNaN(dt.getTime()) ? null : dt;
 }
 
-export default function AlertCard({ alert, onStatusChange, onViewInsight, selectable, selected, onSelect }) {
+export function formatAlertIp(alert) {
+  const raw = alert?.ip_address;
+  const ip = typeof raw === 'string' && raw.trim() && raw.trim().toLowerCase() !== 'unknown' ? raw.trim() : null;
+  const meta = alert?.metadata && typeof alert.metadata === 'object' ? alert.metadata : {};
+  const isSimulated = Boolean(meta.is_simulated || meta.ip_source === 'simulated_scenario');
+  const ingestionIp = typeof meta.ingestion_source_ip === 'string' && meta.ingestion_source_ip.trim() ? meta.ingestion_source_ip.trim() : null;
+
+  return {
+    displayIp: ip || 'Unknown',
+    hasValidIp: Boolean(ip),
+    isSimulated,
+    ipSourceLabel: isSimulated ? 'Simulated' : ip ? 'Observed' : 'Unknown IP',
+    ingestionIp,
+  };
+}
+
+export default function AlertCard({
+  alert,
+  onStatusChange,
+  onDelete,
+  onViewInsight,
+  selectable,
+  selected,
+  onSelect,
+  disabled = false,
+}) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -55,8 +81,11 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
   const StatusIcon = statusCfg.icon;
   const parsedTime = parseTimestampSafe(alert.created_at);
   const timeAgo = parsedTime ? formatDistanceToNow(parsedTime, { addSuffix: true }) : 'Recently';
+  const ipInfo = formatAlertIp(alert);
+  const busy = updating || disabled;
 
   const handleStatusChange = async (newStatus) => {
+    if (busy) return;
     setUpdating(true);
     try {
       await alertsApi.updateStatus(alert.id, newStatus);
@@ -70,16 +99,17 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
   };
 
   const handleBlockIp = async () => {
+    if (busy || !ipInfo.hasValidIp) return;
     setUpdating(true);
     try {
       await blockedIpsApi.block({
-        ip_address: alert.ip_address,
-        reason: `Blocked from alert: ${alert.title}`,
+        ip_address: ipInfo.displayIp,
+        reason: `${ipInfo.isSimulated ? '[Simulated] ' : ''}Blocked from alert: ${alert.title}`,
         alert_id: alert.id,
         application_id: alert.source_app_id || null,
         source_app: alert.source_app || null,
       });
-      toast.success(`IP ${alert.ip_address} recorded on blocklist`);
+      toast.success(`IP ${ipInfo.displayIp} recorded on blocklist`);
     } catch (err) {
       toast.error(err.message || 'Failed to block IP');
     } finally {
@@ -88,12 +118,13 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
   };
 
   return (
-    <div className={`alert-item ${alert.severity}`} style={{ marginBottom: '0.75rem' }}>
+    <div className={`alert-item ${alert.severity}`} style={{ marginBottom: '0.65rem' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
         {selectable && (
           <input
             type="checkbox"
             checked={selected}
+            disabled={busy}
             onChange={() => onSelect?.(alert.id)}
             aria-label={`Select alert ${alert.title}`}
             style={{ marginTop: 4, accentColor: 'var(--accent-blue)', cursor: 'pointer', flexShrink: 0, width: 16, height: 16 }}
@@ -101,7 +132,7 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
         )}
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
             <span className={`badge ${sev.class}`}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: sev.dot, display: 'inline-block' }} />
               {sev.label}
@@ -110,37 +141,32 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
               <StatusIcon size={10} />
               {statusCfg.label}
             </span>
-            <span
-              style={{
-                fontSize: '0.76rem',
-                background: 'var(--accent-blue-dim)',
-                color: 'var(--accent-blue)',
-                padding: '0.15rem 0.5rem',
-                borderRadius: 6,
-                border: '1px solid rgba(158,188,233,0.22)',
-              }}
-            >
-              {alert.attack_type}
-            </span>
+            <span className="badge badge-info">{alert.attack_type}</span>
+            {ipInfo.isSimulated && (
+              <span className="source-tag simulated" title="Synthetic address generated by MiniBank lab simulation">
+                Simulated IP
+              </span>
+            )}
           </div>
 
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem', fontSize: '0.92rem' }}>
+          <div style={{ fontWeight: 600, color: 'var(--text-bright)', marginBottom: '0.35rem', fontSize: '0.92rem' }}>
             {alert.title}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
             {alert.source_app && (
               <span className="meta-with-icon">
                 <Box size={13} aria-hidden="true" />
                 {alert.source_app}
               </span>
             )}
-            {alert.ip_address && (
-              <span className="font-mono meta-with-icon">
-                <Globe size={13} aria-hidden="true" />
-                {alert.ip_address}
-              </span>
-            )}
+            <span
+              className="font-mono meta-with-icon"
+              title={ipInfo.ingestionIp && ipInfo.ingestionIp !== ipInfo.displayIp ? `Client IP: ${ipInfo.displayIp} · Ingestion sender: ${ipInfo.ingestionIp}` : `IP attribution: ${ipInfo.ipSourceLabel}`}
+            >
+              <Globe size={13} aria-hidden="true" />
+              {ipInfo.displayIp}
+            </span>
             {alert.username && (
               <span className="meta-with-icon">
                 <User size={13} aria-hidden="true" />
@@ -160,13 +186,13 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
           </div>
 
           <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpanded(!expanded)} disabled={updating}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpanded((e) => !e)} disabled={busy}>
               {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               Rule Guidance
             </button>
 
             {onViewInsight && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onViewInsight(alert)}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onViewInsight(alert)} disabled={busy}>
                 <ExternalLink size={13} />
                 Investigate
               </button>
@@ -175,35 +201,51 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => navigate(`/incidents?alertId=${encodeURIComponent(alert.id)}&title=${encodeURIComponent(alert.title)}&severity=${encodeURIComponent(alert.severity || 'medium')}`)}
-              disabled={updating}
+              onClick={() =>
+                navigate(
+                  `/incidents?alertId=${encodeURIComponent(alert.id)}&title=${encodeURIComponent(alert.title)}&severity=${encodeURIComponent(alert.severity || 'medium')}`
+                )
+              }
+              disabled={busy}
             >
               <FilePlus2 size={13} />
               Log Incident
             </button>
 
             {alert.status !== 'resolved' && (
-              <button type="button" className="btn btn-success btn-sm" onClick={() => handleStatusChange('resolved')} disabled={updating}>
+              <button type="button" className="btn btn-success btn-sm" onClick={() => handleStatusChange('resolved')} disabled={busy}>
                 <CheckCircle size={13} />
                 Resolve
               </button>
             )}
             {alert.status === 'active' && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStatusChange('investigating')} disabled={updating}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStatusChange('investigating')} disabled={busy}>
                 <Eye size={13} />
-                Mark Investigating
+                Investigating
               </button>
             )}
             {alert.status !== 'false_positive' && alert.status !== 'resolved' && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStatusChange('false_positive')} disabled={updating}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleStatusChange('false_positive')} disabled={busy}>
                 <Shield size={13} />
                 False Positive
               </button>
             )}
-            {alert.ip_address && (
-              <button type="button" className="btn btn-danger btn-sm" onClick={handleBlockIp} disabled={updating}>
+            {ipInfo.hasValidIp && (
+              <button type="button" className="btn btn-danger btn-sm" onClick={handleBlockIp} disabled={busy}>
                 <Ban size={13} />
                 Block IP
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => onDelete(alert)}
+                disabled={busy}
+                aria-label={`Delete alert ${alert.title}`}
+              >
+                <Trash2 size={13} />
+                Delete
               </button>
             )}
           </div>
@@ -211,18 +253,24 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
       </div>
 
       {expanded && (
-        <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)', animation: 'fadeIn 0.2s ease' }}>
+        <div style={{ marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid var(--border)' }}>
+          {ipInfo.ingestionIp && ipInfo.ingestionIp !== ipInfo.displayIp && (
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
+              Attribution: Event client IP <code className="font-mono">{ipInfo.displayIp}</code> ({ipInfo.ipSourceLabel}) · Forwarded by service host{' '}
+              <code className="font-mono">{ipInfo.ingestionIp}</code>
+            </p>
+          )}
           {alert.ai_explanation && (
             <div className="ai-panel" style={{ marginBottom: '0.75rem' }}>
               <div className="ai-header">
                 <div className="ai-icon">
-                  <Brain size={19} />
+                  <Brain size={17} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Deterministic Rule Explanation
+                  <div style={{ fontSize: '0.84rem', fontWeight: 650, color: 'var(--text-bright)' }}>
+                    Rule Explanation
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     Generated from matched detection signature
                   </div>
                 </div>
@@ -239,9 +287,9 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
           )}
 
           {alert.ai_recommendation && (
-            <div style={{ background: 'var(--accent-blue-dim)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '0.75rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-blue)', marginBottom: '0.5rem' }} className="meta-with-icon">
-                <Lightbulb size={15} />
+            <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '0.75rem' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 650, color: 'var(--accent-blue)', marginBottom: '0.45rem' }} className="meta-with-icon">
+                <Lightbulb size={14} />
                 Recommended Actions
               </div>
               <div className="ai-content" style={{ fontSize: '0.8rem' }}>

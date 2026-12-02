@@ -12,6 +12,13 @@ const simulateRoutes = require('./routes/simulate');
 const app = express();
 const PORT = process.env.MINIBANK_PORT || 5001;
 
+app.disable('x-powered-by');
+if (process.env.VERCEL || process.env.VERCEL_ENV) {
+  app.set('trust proxy', 1);
+} else if (process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+}
+
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

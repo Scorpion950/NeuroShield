@@ -154,7 +154,7 @@ export default function App() {
           <Toaster
             position="top-right"
             toastOptions={{
-              style: { background: '#142034', color: '#e4eaf4', border: '1px solid #455b77' },
+              style: { background: '#181c24', color: '#e4e7ec', border: '1px solid #323946', fontSize: '0.84rem' },
             }}
           />
           <Routes>

@@ -158,7 +158,6 @@ export default function MiniBank() {
       <div className="minibank-page">
         <div className="page-header">
           <div>
-            <div className="console-kicker">LABORATORY / SIMULATION</div>
             <h1>MiniBank Security Lab</h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
               Test NeuroShield detection rules safely with isolated synthetic banking events

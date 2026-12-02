@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { incidentsApi } from '../api/client';
 import { parseTimestampSafe } from '../components/alerts/AlertCard';
@@ -59,6 +59,7 @@ export default function IncidentHistory() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     const fromAlert = searchParams.get('alertId');
@@ -98,6 +99,7 @@ export default function IncidentHistory() {
   }, [selectedIncident, showCreate]);
 
   const fetchIncidents = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError('');
     try {
@@ -107,13 +109,20 @@ export default function IncidentHistory() {
       if (filters.search) params.search = filters.search;
 
       const res = await incidentsApi.getIncidents(params);
-      setIncidents(res.incidents || []);
-      setTotal(res.total ?? (res.incidents || []).length);
+      if (seq !== reqSeqRef.current) return;
+      const list = res.incidents || [];
+      const serverTotal = res.total ?? list.length;
+      if (list.length === 0 && page > 0 && serverTotal > 0) {
+        setPage((p) => Math.max(0, p - 1));
+        return;
+      }
+      setIncidents(list);
+      setTotal(serverTotal);
       if (res.summary) setSummary(res.summary);
     } catch (err) {
-      setError(err.message || 'Failed to load incident history.');
+      if (seq === reqSeqRef.current) setError(err.message || 'Failed to load incident history.');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, [filters, page]);
 
@@ -194,7 +203,6 @@ export default function IncidentHistory() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">INVESTIGATION / INCIDENTS</div>
           <h1 style={{ marginBottom: '0.25rem' }}>Incident History</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Create, triage, document, and track security incidents from recorded evidence
@@ -277,21 +285,19 @@ export default function IncidentHistory() {
         </select>
       </div>
 
-      {/* Summary cards */}
-      <div className="responsive-four" style={{ marginBottom: '1.5rem' }}>
+      {/* Summary ledger strip */}
+      <div className="metric-strip">
         {[
-          { label: 'Total Incidents', count: summary.total, color: 'var(--accent-blue)' },
+          { label: 'Total Incidents', count: summary.total, color: 'var(--text-bright)' },
           { label: 'Open', count: summary.open, color: 'var(--medium)' },
           { label: 'Investigating', count: summary.investigating, color: 'var(--accent-blue)' },
           { label: 'Resolved', count: summary.resolved, color: 'var(--accent-green)' },
         ].map(({ label, count, color }) => (
-          <div key={label} className="card" style={{ textAlign: 'center', padding: '1rem' }}>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+          <div key={label} className="metric-strip-cell">
+            <span className="metric-strip-label">{label}</span>
+            <strong className="metric-strip-value" style={{ color }}>
               {count}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem', fontWeight: 500 }}>
-              {label}
-            </div>
+            </strong>
           </div>
         ))}
       </div>

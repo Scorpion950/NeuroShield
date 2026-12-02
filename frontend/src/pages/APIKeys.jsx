@@ -194,7 +194,6 @@ export default function APIKeys() {
     <div className="keys-page">
       <div className="page-header">
         <div>
-          <div className="console-kicker">INTEGRATION / ACCESS</div>
           <h1>API keys</h1>
           <p>Issue, rotate, verify, and revoke SHA-256 hashed credentials for application log ingestion.</p>
         </div>

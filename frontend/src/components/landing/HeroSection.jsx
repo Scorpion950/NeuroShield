@@ -8,6 +8,10 @@ export default function HeroSection({ ctaPath, isAuthenticated }) {
 
   return (
     <section ref={heroRef} className="ns-hero">
+      <div className="ns-hero-globe-wrap" aria-hidden="true">
+        <RotatingGlobe pointerSourceRef={heroRef} />
+      </div>
+
       <div className="ns-inner ns-hero-inner">
         <div className="ns-hero-copy">
           <h1>Detect threats in your applications</h1>
@@ -24,10 +28,6 @@ export default function HeroSection({ ctaPath, isAuthenticated }) {
               <ArrowDown size={16} aria-hidden="true" />
             </a>
           </div>
-        </div>
-
-        <div className="ns-hero-globe-wrap">
-          <RotatingGlobe pointerSourceRef={heroRef} />
         </div>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AlertCard from '../components/alerts/AlertCard';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -32,7 +32,7 @@ const CONNECTION_LABELS = {
 
 export default function LiveAlerts() {
   const navigate = useNavigate();
-  const { liveAlerts, connectionState, syncAlertStatus, removeLiveAlert, reconnect } = useAlerts();
+  const { liveAlerts, connectionState, alertVersion, syncAlertStatus, removeLiveAlert, isRecentlyDeleted, reconnect } = useAlerts();
   const [alerts, setAlerts] = useState([]);
   const [apps, setApps] = useState([]);
   const [total, setTotal] = useState(0);
@@ -43,7 +43,11 @@ export default function LiveAlerts() {
   const [filters, setFilters] = useState({ severity: '', status: '', attack_type: '', app: '', search: '', from: '', to: '' });
   const [page, setPage] = useState(0);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
+  const requestSeqRef = useRef(0);
+  const mutationGuardRef = useRef(0);
   const LIMIT = 20;
 
   useEffect(() => {
@@ -53,7 +57,6 @@ export default function LiveAlerts() {
       .catch(() => {});
   }, []);
 
-  // Debounce search text cleanly
   useEffect(() => {
     const timer = setTimeout(() => {
       setFilters((prev) => (prev.search === searchInput ? prev : { ...prev, search: searchInput }));
@@ -62,43 +65,74 @@ export default function LiveAlerts() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = { limit: LIMIT, offset: page * LIMIT };
-      if (filters.severity) params.severity = filters.severity;
-      if (filters.status) params.status = filters.status;
-      if (filters.attack_type) params.attack_type = filters.attack_type;
-      if (filters.app) params.app = filters.app;
-      if (filters.search) params.search = filters.search;
-      if (filters.from) params.from = filters.from;
-      if (filters.to) params.to = filters.to;
+  const fetchAlerts = useCallback(
+    async (silent = false) => {
+      const seq = ++requestSeqRef.current;
+      const mutationEpoch = mutationGuardRef.current;
+      if (!silent) setLoading(true);
+      setError('');
+      try {
+        const params = { limit: LIMIT, offset: page * LIMIT };
+        if (filters.severity) params.severity = filters.severity;
+        if (filters.status) params.status = filters.status;
+        if (filters.attack_type) params.attack_type = filters.attack_type;
+        if (filters.app) params.app = filters.app;
+        if (filters.search) params.search = filters.search;
+        if (filters.from) params.from = filters.from;
+        if (filters.to) params.to = filters.to;
 
-      const res = await alertsApi.getAlerts(params);
-      setAlerts(res.alerts || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.message || 'Failed to fetch alerts.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, page]);
+        const res = await alertsApi.getAlerts(params);
+        if (seq !== requestSeqRef.current || mutationEpoch !== mutationGuardRef.current) {
+          return;
+        }
+        const fetched = (res.alerts || []).filter((a) => !isRecentlyDeleted(a.id));
+        const serverTotal = Number(res.total || 0);
+
+        if (fetched.length === 0 && page > 0 && serverTotal > 0) {
+          setPage((p) => Math.max(0, p - 1));
+          return;
+        }
+
+        setAlerts(fetched);
+        setTotal(serverTotal);
+        setSelected((prev) => {
+          const valid = new Set(fetched.map((a) => a.id));
+          const next = new Set([...prev].filter((id) => valid.has(id)));
+          return next.size === prev.size ? prev : next;
+        });
+      } catch (err) {
+        if (seq === requestSeqRef.current) {
+          setError(err.message || 'Failed to fetch alerts.');
+        }
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [filters, page, isRecentlyDeleted]
+  );
 
   useEffect(() => {
-    fetchAlerts();
+    fetchAlerts(false);
   }, [fetchAlerts]);
+
+  // Keep visible alerts in sync if another view/tab deletes or updates alerts over SSE
+  const initialVersionRef = useRef(alertVersion);
+  useEffect(() => {
+    if (alertVersion === initialVersionRef.current) return undefined;
+    const timer = setTimeout(() => fetchAlerts(true), 120);
+    return () => clearTimeout(timer);
+  }, [alertVersion, fetchAlerts]);
 
   const hasActiveFilters = Boolean(
     filters.severity || filters.status || filters.attack_type || filters.app || filters.search || filters.from || filters.to
   );
 
-  const baseAlerts =
-    hasActiveFilters || page > 0
-      ? alerts
-      : [...liveAlerts.filter((la) => !alerts.find((a) => a.id === la.id)), ...alerts].filter(
-          (alert, idx, arr) => arr.findIndex((a) => a.id === alert.id) === idx
-        );
+  const visibleLiveAlerts = liveAlerts.filter((la) => !isRecentlyDeleted(la.id) && !alerts.some((a) => a.id === la.id));
+  const baseAlerts = (hasActiveFilters || page > 0 ? alerts : [...visibleLiveAlerts, ...alerts]).filter(
+    (alert, idx, arr) => !isRecentlyDeleted(alert.id) && arr.findIndex((a) => a.id === alert.id) === idx
+  );
 
   const handleSeverityFilter = (sev) => {
     setFilters((prev) => ({ ...prev, severity: prev.severity === sev ? '' : sev }));
@@ -124,7 +158,38 @@ export default function LiveAlerts() {
     setPage(0);
   };
 
+  const applyLocalDeletion = (ids, removedCount) => {
+    const idSet = new Set(ids);
+    mutationGuardRef.current += 1;
+    removeLiveAlert(ids);
+    setAlerts((prev) => prev.filter((a) => !idSet.has(a.id)));
+    setTotal((prev) => Math.max(0, prev - removedCount));
+    setSelected((prev) => new Set([...prev].filter((id) => !idSet.has(id))));
+  };
+
+  const handleConfirmSingleDelete = async () => {
+    if (!deleteTarget || deletingIds.has(deleteTarget.id)) return;
+    const target = deleteTarget;
+    setDeletingIds((prev) => new Set(prev).add(target.id));
+    try {
+      await alertsApi.deleteAlert(target.id);
+      applyLocalDeletion([target.id], 1);
+      setDeleteTarget(null);
+      toast.success('Alert deleted');
+      await fetchAlerts(true);
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete alert');
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+    }
+  };
+
   const handleBulkAction = async (action, status) => {
+    if (bulkBusy) return;
     if (selected.size === 0) {
       toast.error('No alerts selected');
       return;
@@ -132,17 +197,21 @@ export default function LiveAlerts() {
     setBulkBusy(true);
     try {
       const ids = [...selected];
-      await alertsApi.bulkAction({ ids, action, status });
+      const res = await alertsApi.bulkAction({ ids, action, status });
+      const affected = Number(res?.affectedCount ?? ids.length);
       if (action === 'delete') {
-        removeLiveAlert(ids);
+        applyLocalDeletion(ids, affected);
+        setConfirmDeleteOpen(false);
+        toast.success(`Deleted ${affected} alert(s)`);
       } else {
         const nextStatus = action === 'mark_false_positive' ? 'false_positive' : status;
-        ids.forEach((id) => syncAlertStatus(id, nextStatus));
+        mutationGuardRef.current += 1;
+        setAlerts((prev) => prev.map((a) => (ids.includes(a.id) ? { ...a, status: nextStatus } : a)));
+        syncAlertStatus(ids, nextStatus);
+        toast.success(`Updated ${affected} alert(s)`);
       }
-      toast.success(`Updated ${ids.length} alert(s)`);
       setSelected(new Set());
-      setConfirmDeleteOpen(false);
-      await fetchAlerts();
+      await fetchAlerts(true);
     } catch (err) {
       toast.error(err.message || 'Bulk action failed');
     } finally {
@@ -151,6 +220,7 @@ export default function LiveAlerts() {
   };
 
   const handleStatusChange = (id, status) => {
+    mutationGuardRef.current += 1;
     setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
     syncAlertStatus(id, status);
   };
@@ -161,9 +231,8 @@ export default function LiveAlerts() {
     <div>
       <div className="page-header">
         <div>
-          <div className="console-kicker">DETECTION / LIVE FEED</div>
           <h1 style={{ marginBottom: '0.25rem' }}>Live Alerts</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <span>{total} matching alert(s)</span>
             <span>•</span>
             <span style={{ color: connInfo.color, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -184,7 +253,7 @@ export default function LiveAlerts() {
               <X size={13} /> Clear Filters
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={fetchAlerts} disabled={loading}>
+          <button type="button" className="btn btn-secondary" onClick={() => fetchAlerts(false)} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
@@ -201,7 +270,6 @@ export default function LiveAlerts() {
             placeholder="Search alerts, IPs, usernames..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            style={{ paddingLeft: '2.25rem' }}
           />
         </div>
 
@@ -219,7 +287,7 @@ export default function LiveAlerts() {
         <select
           className="input"
           aria-label="Filter by status"
-          style={{ width: 'auto', minHeight: 38, padding: '0.35rem 0.75rem' }}
+          style={{ width: 'auto', minHeight: 36, padding: '0.32rem 0.75rem' }}
           value={filters.status}
           onChange={(e) => {
             setFilters((prev) => ({ ...prev, status: e.target.value }));
@@ -237,7 +305,7 @@ export default function LiveAlerts() {
         <select
           className="input"
           aria-label="Filter by attack type"
-          style={{ width: 'auto', minHeight: 38, padding: '0.35rem 0.75rem' }}
+          style={{ width: 'auto', minHeight: 36, padding: '0.32rem 0.75rem' }}
           value={filters.attack_type}
           onChange={(e) => {
             setFilters((prev) => ({ ...prev, attack_type: e.target.value }));
@@ -256,7 +324,7 @@ export default function LiveAlerts() {
           <select
             className="input"
             aria-label="Filter by application"
-            style={{ width: 'auto', minHeight: 38, padding: '0.35rem 0.75rem' }}
+            style={{ width: 'auto', minHeight: 36, padding: '0.32rem 0.75rem' }}
             value={filters.app}
             onChange={(e) => {
               setFilters((prev) => ({ ...prev, app: e.target.value }));
@@ -275,7 +343,7 @@ export default function LiveAlerts() {
 
       {error && (
         <div style={{ marginBottom: '1rem' }}>
-          <ErrorBanner title="Failed to load alerts" message={error} onRetry={fetchAlerts} />
+          <ErrorBanner title="Failed to load alerts" message={error} onRetry={() => fetchAlerts(false)} />
         </div>
       )}
 
@@ -285,16 +353,16 @@ export default function LiveAlerts() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.65rem',
+            gap: '0.6rem',
             flexWrap: 'wrap',
-            padding: '0.75rem 1rem',
-            background: 'var(--accent-blue-dim)',
+            padding: '0.7rem 0.95rem',
+            background: 'var(--bg-card)',
             border: '1px solid var(--border-bright)',
             borderRadius: 'var(--radius-sm)',
-            marginBottom: '1rem',
+            marginBottom: '0.9rem',
           }}
         >
-          <span style={{ fontSize: '0.875rem', color: 'var(--accent-blue)', fontWeight: 600 }}>{selected.size} selected</span>
+          <span style={{ fontSize: '0.84rem', color: 'var(--text-bright)', fontWeight: 600 }}>{selected.size} selected</span>
           <button type="button" className="btn btn-sm btn-success" disabled={bulkBusy} onClick={() => handleBulkAction('update_status', 'resolved')}>
             <CheckSquare size={13} /> Resolve Selected
           </button>
@@ -304,44 +372,44 @@ export default function LiveAlerts() {
           <button type="button" className="btn btn-sm btn-danger" disabled={bulkBusy} onClick={() => setConfirmDeleteOpen(true)}>
             <Trash2 size={13} /> Delete Selected
           </button>
-          <button type="button" className="btn btn-sm btn-secondary" onClick={() => setSelected(new Set())}>
+          <button type="button" className="btn btn-sm btn-secondary" disabled={bulkBusy} onClick={() => setSelected(new Set())}>
             Clear
           </button>
         </div>
       )}
 
       {/* Select all */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.7rem' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
           <input
             type="checkbox"
             checked={selected.size === baseAlerts.length && baseAlerts.length > 0}
             onChange={handleSelectAll}
-            style={{ accentColor: 'var(--accent-blue)', width: 16, height: 16 }}
+            style={{ accentColor: 'var(--accent-blue)', width: 15, height: 15 }}
           />
           Select All
         </label>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
           Showing {baseAlerts.length} of {total}
         </span>
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           {[1, 2, 3].map((i) => (
-            <div key={i} className="skeleton" style={{ height: 120, borderRadius: 'var(--radius)' }} />
+            <div key={i} className="skeleton" style={{ height: 112 }} />
           ))}
         </div>
       ) : baseAlerts.length === 0 ? (
         <div className="empty-state card">
           <div className="empty-state-icon">
-            <CheckSquare size={36} strokeWidth={1.5} />
+            <CheckSquare size={34} strokeWidth={1.5} />
           </div>
           <h3>No alerts found</h3>
           <p>
             {hasActiveFilters
               ? 'No alerts match your current filters. Try adjusting or resetting the filters.'
-              : 'No alerts yet. Trigger simulated events in MiniBank Lab or forward logs from a connected application.'}
+              : 'No alerts recorded. Trigger simulated events in MiniBank Lab or forward logs from a connected application.'}
           </p>
           {hasActiveFilters && (
             <button type="button" className="btn btn-secondary" style={{ marginTop: '1rem' }} onClick={clearFilters}>
@@ -357,8 +425,10 @@ export default function LiveAlerts() {
               alert={alert}
               selectable
               selected={selected.has(alert.id)}
+              disabled={bulkBusy || deletingIds.has(alert.id)}
               onSelect={handleSelect}
               onStatusChange={handleStatusChange}
+              onDelete={(item) => setDeleteTarget(item)}
               onViewInsight={(item) => navigate(`/insights?alertId=${item.id}`)}
             />
           ))}
@@ -366,7 +436,7 @@ export default function LiveAlerts() {
       )}
 
       {total > LIMIT && (
-        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', marginTop: '1.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', marginTop: '1.25rem' }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -375,7 +445,7 @@ export default function LiveAlerts() {
           >
             ← Prev
           </button>
-          <span style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <span style={{ padding: '0.4rem 0.75rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
             Page {page + 1} of {Math.ceil(total / LIMIT)}
           </span>
           <button
@@ -388,6 +458,21 @@ export default function LiveAlerts() {
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete alert?"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" from the database? Raw ingested logs and incident records remain intact.`
+            : ''
+        }
+        confirmLabel="Delete Alert"
+        variant="danger"
+        busy={deleteTarget ? deletingIds.has(deleteTarget.id) : false}
+        onConfirm={handleConfirmSingleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

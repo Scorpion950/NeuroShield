@@ -12,14 +12,14 @@ const PALETTES = {
     subtitle: '#59697E',
   },
   dark: {
-    shieldFill: '#14233C',
-    shieldStroke: '#E4EAF4',
-    nStroke: '#F4F7FB',
-    nodeFill: '#9EBCE9',
-    nodeCore: '#0D1B30',
-    wordmark: '#F4F7FB',
-    wordmarkAccent: '#9EBCE9',
-    subtitle: '#9BAEC7',
+    shieldFill: '#181D26',
+    shieldStroke: '#E5E7EB',
+    nStroke: '#F5F7FA',
+    nodeFill: '#7B9EC7',
+    nodeCore: '#11141A',
+    wordmark: '#F3F4F6',
+    wordmarkAccent: '#8CAAD0',
+    subtitle: '#858F9E',
   },
 };
 
@@ -37,25 +37,25 @@ export function BrandMark({ size = 32, theme = 'light', variant = 'mark', classN
         className={className}
         aria-hidden="true"
       >
-        <rect width="40" height="40" rx="9" fill="#0D1B30" />
-        <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="8.25" stroke="#2B3A50" strokeWidth="1.5" />
+        <rect width="40" height="40" rx="8" fill="#141820" />
+        <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="7.25" stroke="#2D3442" strokeWidth="1.5" />
         <path
           d="M20 6.5L31 10.5V19.5C31 26.1 26.2 31.1 20 33.7C13.8 31.1 9 26.1 9 19.5V10.5L20 6.5Z"
-          fill="#152849"
-          stroke="#E4EAF4"
+          fill="#1B2434"
+          stroke="#E5E7EB"
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
         <path
           d="M15 24.5V15.5L25 24.5V15.5"
-          stroke="#FFFFFF"
+          stroke="#F5F7FA"
           strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="15" cy="15.5" r="1.7" fill="#9EBCE9" />
-        <circle cx="20" cy="20" r="1.9" fill="#9EBCE9" />
-        <circle cx="25" cy="24.5" r="1.7" fill="#9EBCE9" />
+        <circle cx="15" cy="15.5" r="1.7" fill="#7B9EC7" />
+        <circle cx="20" cy="20" r="1.9" fill="#7B9EC7" />
+        <circle cx="25" cy="24.5" r="1.7" fill="#7B9EC7" />
       </svg>
     );
   }

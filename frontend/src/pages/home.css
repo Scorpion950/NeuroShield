@@ -1084,15 +1084,16 @@
 
 .ns-final-inner {
   position: relative;
-  padding-block: clamp(56px, 7vw, 84px);
-  display: flex;
+  padding-block: clamp(48px, 6vw, 76px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 430px);
   align-items: center;
-  justify-content: space-between;
+  gap: clamp(28px, 5vw, 72px);
 }
 
 .ns-final-copy {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   max-width: 560px;
 }
 
@@ -1101,14 +1102,25 @@
   font-size: 1rem;
 }
 
-.ns-final-geometry {
-  position: absolute;
-  right: -40px;
-  top: 50%;
-  width: 340px;
-  height: 340px;
-  transform: translateY(-50%);
+.ns-final-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
+}
+
+.ns-eclipse-stage {
+  width: clamp(350px, 31vw, 430px);
+  aspect-ratio: 1 / 1;
+  position: relative;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ns-eclipse-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .ns-footer {
@@ -1188,8 +1200,17 @@
   }
 
   .ns-split,
-  .ns-faq {
+  .ns-faq,
+  .ns-final-inner {
     grid-template-columns: 1fr;
+  }
+
+  .ns-final-inner {
+    gap: 32px;
+  }
+
+  .ns-final-visual {
+    justify-content: center;
   }
 
   .ns-case {
@@ -1197,9 +1218,9 @@
     height: 276px;
   }
 
-  .ns-final-geometry {
-    opacity: 0.35;
-    right: -130px;
+  .ns-eclipse-stage {
+    width: clamp(280px, 46vw, 350px);
+    margin-inline: auto;
   }
 }
 
@@ -1305,8 +1326,8 @@
     padding: 20px;
   }
 
-  .ns-final-geometry {
-    display: none;
+  .ns-eclipse-stage {
+    width: min(310px, 82vw);
   }
 
   .ns-footer-inner {
@@ -1322,6 +1343,10 @@
 
   .ns-globe-stage {
     width: 300px;
+  }
+
+  .ns-eclipse-stage {
+    width: 264px;
   }
 }
 

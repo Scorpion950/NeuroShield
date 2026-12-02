@@ -25,6 +25,7 @@ import BrandLogo from '../components/brand/BrandLogo';
 import HeroSection from '../components/landing/HeroSection';
 import SecurityOrbit from '../components/landing/SecurityOrbit';
 import ScrollReveal from '../components/landing/ScrollReveal';
+import EclipseAnimation from '../components/landing/EclipseAnimation';
 import './home.css';
 
 const CAPABILITIES = [
@@ -545,11 +546,9 @@ export default function Home() {
               </Link>
             </ScrollReveal>
 
-            <svg className="ns-final-geometry" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-              <circle cx="180" cy="180" r="158" stroke="#CBD7E7" strokeWidth="1" />
-              <circle cx="180" cy="180" r="118" stroke="#D9E1EB" strokeWidth="1" strokeDasharray="3 7" />
-              <circle cx="180" cy="180" r="78" stroke="#CBD7E7" strokeWidth="1" />
-            </svg>
+            <div className="ns-final-visual">
+              <EclipseAnimation />
+            </div>
           </div>
         </section>
       </main>

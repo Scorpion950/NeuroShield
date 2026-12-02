@@ -91,7 +91,7 @@ export default function Home() {
       }
     };
     const onResize = () => {
-      if (window.innerWidth >= 768) {
+      if (window.innerWidth > 860) {
         setMenuOpen(false);
       }
     };

@@ -1,20 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  ArrowLeft,
-  ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Database,
   Globe,
   KeyRound,
   Layers,
-  LockKeyhole,
   Menu,
   ScanSearch,
   ShieldCheck,
-  Terminal,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +19,7 @@ import InteractiveConsolePreview from '../components/landing/InteractiveConsoleP
 import SecurityOrbit from '../components/landing/SecurityOrbit';
 import ScrollReveal from '../components/landing/ScrollReveal';
 import EclipseAnimation from '../components/landing/EclipseAnimation';
+import SecurityWorkflowsCarousel from '../components/landing/SecurityWorkflowsCarousel';
 import './home.css';
 
 const CAPABILITIES = [
@@ -47,30 +43,6 @@ const CAPABILITIES = [
   },
 ];
 
-const WORKFLOWS = [
-  {
-    id: 'minibank',
-    label: '01 / MiniBank laboratory',
-    title: 'Controlled attack simulation',
-    text: 'Trigger brute-force, SQL injection, suspicious login, and privilege-escalation scenarios in an isolated demo app and inspect the resulting alerts.',
-    icon: LockKeyhole,
-  },
-  {
-    id: 'ingestion',
-    label: '02 / API integration',
-    title: 'Scoped application telemetry',
-    text: 'Generate revocable ingestion keys per application, verify connectivity without creating noise, and stream structured logs in real time.',
-    icon: Terminal,
-  },
-  {
-    id: 'investigation',
-    label: '03 / Operations console',
-    title: 'Incident triage & IP records',
-    text: 'Track alert status from active to resolved, consult AI-assisted security analysis, and query active IP blocklists from your middleware.',
-    icon: Activity,
-  },
-];
-
 const QUESTIONS = [
   [
     'What does NeuroShield monitor?',
@@ -90,31 +62,12 @@ const QUESTIONS = [
   ],
 ];
 
-function WorkflowScene({ id, icon: Icon }) {
-  return (
-    <div className={`ns-scene ns-scene-${id}`} aria-hidden="true">
-      <div className="ns-scene-grid" />
-      <svg className="ns-scene-rings" viewBox="0 0 320 320" fill="none">
-        <circle cx="160" cy="160" r="76" stroke="rgba(158,188,233,0.34)" strokeWidth="1" />
-        <circle cx="160" cy="160" r="112" stroke="rgba(158,188,233,0.24)" strokeWidth="1" strokeDasharray="4 6" />
-        <circle cx="160" cy="160" r="146" stroke="rgba(158,188,233,0.14)" strokeWidth="1" />
-      </svg>
-      <Icon className="ns-scene-icon" size={64} strokeWidth={1.1} />
-      <span className="ns-scene-tag">NEUROSHIELD / {id.toUpperCase()}</span>
-    </div>
-  );
-}
-
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('platform');
-  const [slide, setSlide] = useState(0);
-  const slideRef = useRef(0);
-  const railRef = useRef(null);
   const menuBtnRef = useRef(null);
   const drawerCloseRef = useRef(null);
-  const programmaticScrollUntilRef = useRef(0);
 
   const ctaPath = isAuthenticated ? '/dashboard' : '/login';
 
@@ -179,67 +132,6 @@ export default function Home() {
 
     sections.forEach((sec) => observer.observe(sec));
     return () => observer.disconnect();
-  }, []);
-
-  const getStopOffset = (rail, index) => {
-    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
-    if (WORKFLOWS.length <= 1 || maxScroll === 0) return 0;
-    const cards = rail.querySelectorAll('.ns-case');
-    const card = cards[index];
-    if (!card) return Math.round((index / (WORKFLOWS.length - 1)) * maxScroll);
-    return Math.min(maxScroll, Math.max(0, card.offsetLeft));
-  };
-
-  const stepSlide = (delta) => {
-    const next = Math.max(0, Math.min(WORKFLOWS.length - 1, slideRef.current + delta));
-    const rail = railRef.current;
-    slideRef.current = next;
-    setSlide(next);
-    if (!rail) return;
-
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    programmaticScrollUntilRef.current = performance.now() + (reduced ? 60 : 560);
-    rail.scrollTo({
-      left: getStopOffset(rail, next),
-      behavior: reduced ? 'auto' : 'smooth',
-    });
-  };
-
-  const goToIndex = (index) => {
-    stepSlide(index - slideRef.current);
-  };
-
-  const handleRailScroll = (e) => {
-    if (performance.now() < programmaticScrollUntilRef.current) return;
-    const rail = e.currentTarget;
-    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
-    if (maxScroll === 0) return;
-
-    const scrollLeft = rail.scrollLeft;
-    let closestIndex = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < WORKFLOWS.length; i += 1) {
-      const dist = Math.abs(getStopOffset(rail, i) - scrollLeft);
-      if (dist < bestDist) {
-        bestDist = dist;
-        closestIndex = i;
-      }
-    }
-    if (closestIndex !== slideRef.current) {
-      slideRef.current = closestIndex;
-      setSlide(closestIndex);
-    }
-  };
-
-  useEffect(() => {
-    const handleResize = () => {
-      const rail = railRef.current;
-      if (!rail) return;
-      programmaticScrollUntilRef.current = performance.now() + 120;
-      rail.scrollTo({ left: getStopOffset(rail, slideRef.current), behavior: 'auto' });
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   const navItems = [
@@ -401,63 +293,7 @@ export default function Home() {
               <span className="ns-rule" aria-hidden="true" />
             </ScrollReveal>
 
-            <ScrollReveal className="ns-heading-row" delay={60}>
-              <h2>Built around daily security operations.</h2>
-              <div className="ns-slider-controls">
-                <span aria-live="polite">
-                  {String(slide + 1).padStart(2, '0')} / {String(WORKFLOWS.length).padStart(2, '0')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => stepSlide(-1)}
-                  disabled={slide === 0}
-                  aria-label="Previous workflow"
-                >
-                  <ArrowLeft size={17} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => stepSlide(1)}
-                  disabled={slide === WORKFLOWS.length - 1}
-                  aria-label="Next workflow"
-                >
-                  <ArrowRight size={17} />
-                </button>
-              </div>
-            </ScrollReveal>
-
-            <div
-              className="ns-rail"
-              ref={railRef}
-              onScroll={handleRailScroll}
-              tabIndex={0}
-              role="region"
-              aria-label="Security workflows carousel"
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight') {
-                  e.preventDefault();
-                  stepSlide(1);
-                } else if (e.key === 'ArrowLeft') {
-                  e.preventDefault();
-                  stepSlide(-1);
-                }
-              }}
-            >
-              {WORKFLOWS.map(({ id, label, title, text, icon }, idx) => (
-                <article
-                  className={`ns-case ${slide === idx ? 'is-active' : ''}`.trim()}
-                  key={id}
-                  onClick={() => goToIndex(idx)}
-                >
-                  <WorkflowScene id={id} icon={icon} />
-                  <div className="ns-case-copy">
-                    <small>{label}</small>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <SecurityWorkflowsCarousel />
           </div>
         </section>
 

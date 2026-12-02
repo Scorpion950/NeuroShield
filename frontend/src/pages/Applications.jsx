@@ -16,9 +16,7 @@ function AddAppModal({ onClose, onAdded }) {
     setLoading(true);
     try {
       const appRes = await applicationsApi.createApplication(form);
-      // Auto-create API key
-      const keyRes = await apiKeysApi.createKey({ name: `${form.name} Default Key`, application_id: appRes.applicationId });
-      setKeyInfo(keyRes.key);
+      setKeyInfo(appRes.key);
       toast.success('Application registered!');
       onAdded?.();
     } catch (err) {
@@ -62,11 +60,11 @@ function AddAppModal({ onClose, onAdded }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', color: 'var(--accent-green)' }}>
                 <CheckCircle size={18} /><strong>Application registered successfully!</strong>
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>Your API key has been generated. Copy it now — it won't be shown again.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>Your API key has been generated. Store it securely. You can manage it on the API Keys page.</p>
               <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 6, padding: '0.75rem', fontFamily: 'monospace', fontSize: '0.8rem', color: 'var(--accent-blue)', wordBreak: 'break-all' }}>
                 {keyInfo.key_value}
               </div>
-              <button className="btn btn-secondary btn-sm" style={{ marginTop: '0.5rem' }} onClick={() => { navigator.clipboard.writeText(keyInfo.key_value); toast.success('API key copied!'); }}>
+              <button className="btn btn-secondary btn-sm" style={{ marginTop: '0.5rem' }} onClick={() => { navigator.clipboard.writeText(keyInfo.key_value).then(() => toast.success('API key copied!')).catch(() => toast.error('Copy failed. Select the key manually.')); }}>
                 📋 Copy API Key
               </button>
             </div>
@@ -118,27 +116,27 @@ export default function Applications() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+      <div className="page-header">
         <div>
-          <h1>Connected Applications</h1>
+          <div className="console-kicker">INTEGRATION / APPLICATIONS</div><h1>Connected Applications</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Centralized multi-application security monitoring</p>
         </div>
         <button className="btn btn-primary" onClick={() => setShowAddModal(true)}><Plus size={16} />Register Application</button>
       </div>
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' }}>
+        <div className="responsive-app-grid">
           {[1,2,3].map(i => <div key={i} className="skeleton" style={{ height: 200, borderRadius: 'var(--radius-lg)' }} />)}
         </div>
       ) : apps.length === 0 ? (
         <div className="empty-state card">
-          <div className="empty-state-icon">🌐</div>
+          <div className="empty-state-icon"><Globe size={40} strokeWidth={1.6}/></div>
           <h3>No applications connected</h3>
           <p>Register your first application to start monitoring its security events.</p>
           <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={() => setShowAddModal(true)}><Plus size={14} />Register Application</button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' }}>
+        <div className="responsive-app-grid">
           {apps.map(app => (
             <div key={app.id} className="card" style={{ position: 'relative' }}>
               {app.is_internal && (

@@ -3,12 +3,12 @@ import { chatApi } from '../api/client';
 import { MessageCircle, X, Send, Bot, User, Sparkles, Shield } from 'lucide-react';
 
 const SUGGESTED_PROMPTS = [
-  { label: '🔥 Top threats today', text: 'What are my top threats today?' },
-  { label: '📊 Current risk level', text: 'What is the current risk level?' },
-  { label: '🚫 IPs to block', text: 'Which IPs should I block?' },
-  { label: '📋 Daily summary', text: 'Summarize today\'s security incidents' },
-  { label: '🛡️ Stop brute force', text: 'How do I mitigate brute force attacks?' },
-  { label: '💉 SQL injection fix', text: 'How do I prevent SQL injection?' },
+  { label: 'Top threats today', text: 'What are my top threats today?' },
+  { label: 'Current risk level', text: 'What is the current risk level?' },
+  { label: 'IPs to block', text: 'Which IPs should I block?' },
+  { label: 'Daily summary', text: 'Summarize today\'s security incidents' },
+  { label: 'Stop brute force', text: 'How do I mitigate brute force attacks?' },
+  { label: 'SQL injection fix', text: 'How do I prevent SQL injection?' },
 ];
 
 function formatMessage(text) {
@@ -138,6 +138,7 @@ export default function AIChatbot({ summary }) {
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      if (e.nativeEvent?.isComposing) return;
       sendMessage();
     }
   };
@@ -151,6 +152,8 @@ export default function AIChatbot({ summary }) {
         onClick={() => setOpen(o => !o)}
         title="AI Security Assistant"
         aria-label="Toggle AI Security Chatbot"
+        aria-expanded={open}
+        aria-controls="chatbot-panel"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
         {hasNewMessage && !open && <span className="chatbot-badge" />}

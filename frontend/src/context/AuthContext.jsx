@@ -11,7 +11,14 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('ns_token');
     const savedUser = localStorage.getItem('ns_user');
     if (token && savedUser) {
-      setUser(JSON.parse(savedUser));
+      try {
+        JSON.parse(savedUser);
+      } catch {
+        localStorage.removeItem('ns_token');
+        localStorage.removeItem('ns_user');
+        setLoading(false);
+        return;
+      }
       // Verify token is still valid
       authApi.me().then(res => {
         setUser(res.user);
@@ -40,8 +47,15 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateProfile = async (data) => {
+    const res = await authApi.updateMe(data);
+    setUser(res.user);
+    localStorage.setItem('ns_user', JSON.stringify(res.user));
+    return res.user;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

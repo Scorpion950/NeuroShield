@@ -76,7 +76,7 @@ export default function LiveAlerts() {
   };
 
   const clearFilters = () => {
-    setFilters({ severity: '', status: '', attack_type: '', search: '' });
+    setFilters({ severity: '', status: '', attack_type: '', app: '', search: '' });
     setPage(0);
   };
 
@@ -99,9 +99,9 @@ export default function LiveAlerts() {
   return (
     <div>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1.5rem', gap: '1rem', flexWrap: 'wrap' }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ marginBottom: '0.25rem' }}>Live Alerts</h1>
+          <div className="console-kicker">DETECTION / LIVE FEED</div><h1 style={{ marginBottom: '0.25rem' }}>Live Alerts</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             {total} total alerts • Real-time threat monitoring feed
             {hasActiveFilters && <span style={{ color: 'var(--accent-blue)', marginLeft: '0.5rem' }}>• Filters active</span>}
@@ -202,7 +202,7 @@ export default function LiveAlerts() {
         </div>
       ) : baseAlerts.length === 0 ? (
         <div className="empty-state card">
-          <div className="empty-state-icon">✅</div>
+          <div className="empty-state-icon"><CheckSquare size={36} strokeWidth={1.5}/></div>
           <h3>No alerts found</h3>
           <p>
             {hasActiveFilters

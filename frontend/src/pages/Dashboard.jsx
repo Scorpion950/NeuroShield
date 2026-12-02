@@ -59,9 +59,9 @@ export default function Dashboard() {
   return (
     <div>
       {/* Page Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ marginBottom: '0.25rem' }}>Security Dashboard</h1>
+          <div className="console-kicker">OPERATIONS / OVERVIEW</div><h1 style={{ marginBottom: '0.25rem' }}>Security Dashboard</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Real-time threat monitoring and AI-powered security analysis
           </p>
@@ -173,7 +173,7 @@ export default function Dashboard() {
 
           return filtered.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">🛡️</div>
+              <div className="empty-state-icon"><Shield size={40} strokeWidth={1.6} /></div>
               <h3>{appFilter ? `No threats from ${appFilter}` : 'No threats detected'}</h3>
               <p>Your systems are clean. Alerts will appear here in real-time when threats are detected.</p>
             </div>

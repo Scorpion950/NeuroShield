@@ -82,11 +82,11 @@ export default function BlockedIPs() {
   const activeCount = blockedIPs.filter(b => b.is_active).length;
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: 1000 }}>
+    <div style={{ maxWidth: 1100 }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div className="console-kicker">RESPONSE / BLOCKED IP RECORDS</div><h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <Shield size={22} style={{ color: 'var(--critical)' }} />
             Blocked IPs
           </h1>
@@ -140,7 +140,7 @@ export default function BlockedIPs() {
             <Plus size={16} style={{ color: 'var(--accent-blue)' }} />
             Block New IP Address
           </h3>
-          <form onSubmit={handleBlock} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '0.75rem', alignItems: 'end' }}>
+          <form onSubmit={handleBlock} className="responsive-block-form">
             <div>
               <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>IP Address *</label>
               <input
@@ -219,7 +219,7 @@ export default function BlockedIPs() {
       </div>
 
       {/* Table */}
-      <div className="card" style={{ overflow: 'hidden' }}>
+      <div className="card responsive-scroll-table" style={{ overflowX: 'auto' }}>
         {loading ? (
           <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
             <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite', marginBottom: 8 }} />

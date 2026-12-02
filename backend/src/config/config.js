@@ -1,9 +1,16 @@
 const path = require('path');
+const { randomBytes } = require('crypto');
+
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters in production.');
+}
+const jwtSecret = process.env.JWT_SECRET || randomBytes(32).toString('hex');
 
 module.exports = {
+  OWNER_USERNAME: process.env.ADMIN_USERNAME?.trim() || 'yash',
   PORT: process.env.PORT || 5000,
   MINIBANK_PORT: process.env.MINIBANK_PORT || 5001,
-  JWT_SECRET: process.env.JWT_SECRET || 'neuroshield-super-secret-jwt-key-2024',
+  JWT_SECRET: jwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '24h',
   DB_PATH: process.env.DB_PATH || path.join(__dirname, '../../data/neuroshield.db'),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',

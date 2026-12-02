@@ -17,10 +17,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login') && !error.config?.url?.includes('/ingest/')) {
       localStorage.removeItem('ns_token');
       localStorage.removeItem('ns_user');
-      window.location.href = '/login';
+      if (window.location.pathname !== '/') window.location.replace('/login');
     }
     return Promise.reject(error.response?.data || error);
   }
@@ -30,10 +30,7 @@ api.interceptors.response.use(
 export const authApi = {
   login: (credentials) => api.post('/auth/login', credentials),
   me: () => api.get('/auth/me'),
-  getUsers: () => api.get('/auth/users'),
-  createUser: (data) => api.post('/auth/users', data),
-  updateUser: (id, data) => api.put(`/auth/users/${id}`, data),
-  deleteUser: (id) => api.delete(`/auth/users/${id}`)
+  updateMe: (data) => api.put('/auth/me', data)
 };
 
 // Dashboard
@@ -67,6 +64,7 @@ export const applicationsApi = {
 export const apiKeysApi = {
   getAll: () => api.get('/apikeys'),
   getKeys: () => api.get('/apikeys'),
+  verifyKey: (key) => api.get('/ingest/verify', { headers: { 'X-API-Key': key } }),
   createKey: (data) => api.post('/apikeys', data),
   revokeKey: (id) => api.patch(`/apikeys/${id}/revoke`),
   activateKey: (id) => api.patch(`/apikeys/${id}/activate`),

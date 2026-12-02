@@ -1,10 +1,12 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const { initializeDatabase } = require('./config/database');
 const { addSseClient, removeSseClient } = require('./services/threatDetection');
 const config = require('./config/config');
+const { authMiddleware } = require('./middleware/auth');
+const { ingestLimiter } = require('./middleware/rateLimiter');
 
 // Routes
 const authRoutes = require('./routes/auth');
@@ -39,6 +41,15 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
+// A single readiness promise per process. Fail closed and retry on a later request.
+let readiness;
+function ready() {
+  if (!readiness) readiness = initializeDatabase().catch(err => { readiness = null; throw err; });
+  return readiness;
+}
+app.use('/api', async (req, res, next) => {
+  try { await ready(); next(); } catch (err) { console.error('[DB] Initialization failed:', err.message); res.status(503).json({ success: false, message: 'Database unavailable. Check server configuration.' }); }
+});
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/alerts', alertsRoutes);
@@ -46,13 +57,13 @@ app.use('/api/applications', applicationsRoutes);
 app.use('/api/apikeys', apiKeysRoutes);
 app.use('/api/insights', insightsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/ingest', ingestRoutes);
+app.use('/api/ingest', ingestLimiter, ingestRoutes);
 app.use('/api/incidents', incidentsRoutes);
 app.use('/api/blocked-ips', blockedIpsRoutes);
-app.use('/api/minibank', minibankRoutes);
+app.use('/api/minibank', authMiddleware, minibankRoutes);
 
 // SSE endpoint - replaces WebSocket for Vercel compatibility
-app.get('/api/events/stream', (req, res) => {
+app.get('/api/events/stream', authMiddleware, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -81,6 +92,8 @@ app.get('/health', (req, res) => {
   res.json({ status: 'operational', platform: 'NeuroShield', version: '2.0.0', timestamp: new Date().toISOString() });
 });
 
+app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'API route not found.' }));
+
 // Serve frontend in production
 if (process.env.NODE_ENV === 'production') {
   const frontendDist = path.join(__dirname, '../../frontend/dist');
@@ -105,11 +118,11 @@ const PORT = config.PORT || 5000;
 
 if (process.env.VERCEL) {
   // Vercel serverless environment
-  initializeDatabase().catch(console.error);
+  // Initialization is awaited by the first API request.
   module.exports = app;
 } else {
   // Local development
-  initializeDatabase()
+  ready()
     .then(() => {
       app.listen(PORT, () => {
         console.log(`\n🛡️  NeuroShield Platform running on port ${PORT}`);

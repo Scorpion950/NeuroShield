@@ -147,6 +147,7 @@ async function ingestLog(logEntry, sourceApp) {
     logEntry.payload ? JSON.stringify(logEntry.payload) : null
   ]);
 
+  if (sourceApp?.id) await execute('UPDATE applications SET last_seen = NOW() WHERE id = $1', [sourceApp.id]);
   const threats = processLog({ ...logEntry, application_id: sourceApp?.id });
   const createdAlerts = [];
 

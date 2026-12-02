@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AlertProvider } from './context/AlertContext';
@@ -8,16 +8,41 @@ import Sidebar from './components/layout/Sidebar';
 import Navbar from './components/layout/Navbar';
 
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import LiveAlerts from './pages/LiveAlerts';
-import ThreatAnalytics from './pages/ThreatAnalytics';
-import Applications from './pages/Applications';
-import AIInsights from './pages/AIInsights';
-import IncidentHistory from './pages/IncidentHistory';
-import APIKeys from './pages/APIKeys';
-import Settings from './pages/Settings';
-import BlockedIPs from './pages/BlockedIPs';
-import MiniBank from './pages/MiniBank';
+import Home from './pages/Home';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const LiveAlerts = lazy(() => import('./pages/LiveAlerts'));
+const ThreatAnalytics = lazy(() => import('./pages/ThreatAnalytics'));
+const Applications = lazy(() => import('./pages/Applications'));
+const AIInsights = lazy(() => import('./pages/AIInsights'));
+const IncidentHistory = lazy(() => import('./pages/IncidentHistory'));
+const APIKeys = lazy(() => import('./pages/APIKeys'));
+const Settings = lazy(() => import('./pages/Settings'));
+const BlockedIPs = lazy(() => import('./pages/BlockedIPs'));
+const MiniBank = lazy(() => import('./pages/MiniBank'));
+
+class PageErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidCatch(error, info) {
+    if (import.meta.env.DEV) console.error('[Page] Unable to render:', error, info);
+  }
+
+  render() {
+    if (this.state.failed) return (
+      <div className="card" role="alert" style={{ maxWidth: 580, margin: '45px auto', textAlign: 'center' }}>
+        <h1 style={{ fontSize: '1.4rem', marginBottom: 12 }}>This page could not be displayed</h1>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: 22 }}>An unexpected display issue occurred. You can try reloading, or use the navigation to visit another page.</p>
+        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Reload page</button>
+      </div>
+    );
+    return this.props.children;
+  }
+}
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -34,19 +59,32 @@ const ProtectedRoute = ({ children }) => {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 };
 
-const DashboardLayout = ({ children }) => {
+const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => { document.getElementById('main-content')?.focus({ preventScroll: true }); }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = event => { if (event.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
 
   return (
     <div className="app-layout">
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(c => !c)} />
-      <div
-        className={`main-content ${collapsed ? 'sidebar-collapsed' : ''}`}
-        style={{ transition: 'margin-left 0.3s ease' }}
-      >
-        <Navbar collapsed={collapsed} />
-        <main className="page-wrapper">
-          {children}
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+      <Sidebar collapsed={collapsed && !mobileOpen} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} onToggle={() => setCollapsed(c => !c)} />
+      <div className={`main-content ${collapsed ? 'sidebar-collapsed' : ''}`}>
+        <Navbar onOpenMenu={() => setMobileOpen(true)} />
+        <main id="main-content" className="page-wrapper" tabIndex={-1}>
+          <PageErrorBoundary key={pathname}>
+            <Suspense fallback={<div className="page-loading" role="status"><div className="skeleton" style={{ height: 42, width: 250, marginBottom: 25 }}/><div className="stats-grid">{[1,2,3,4].map(i => <div className="skeleton" key={i} style={{ height: 145 }}/>)}</div></div>}>
+              <Outlet />
+            </Suspense>
+          </PageErrorBoundary>
         </main>
       </div>
     </div>
@@ -62,18 +100,21 @@ export default function App() {
             style: { background: '#1E293B', color: '#F8FAFC', border: '1px solid #334155' }
           }} />
           <Routes>
+            <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
 
-            <Route path="/" element={<ProtectedRoute><DashboardLayout><Dashboard /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/alerts" element={<ProtectedRoute><DashboardLayout><LiveAlerts /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute><DashboardLayout><ThreatAnalytics /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/applications" element={<ProtectedRoute><DashboardLayout><Applications /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/insights" element={<ProtectedRoute><DashboardLayout><AIInsights /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/incidents" element={<ProtectedRoute><DashboardLayout><IncidentHistory /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/blocked-ips" element={<ProtectedRoute><DashboardLayout><BlockedIPs /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/minibank" element={<ProtectedRoute><DashboardLayout><MiniBank /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/apikeys" element={<ProtectedRoute><DashboardLayout><APIKeys /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute><DashboardLayout><Settings /></DashboardLayout></ProtectedRoute>} />
+            <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/alerts" element={<LiveAlerts />} />
+              <Route path="/analytics" element={<ThreatAnalytics />} />
+              <Route path="/applications" element={<Applications />} />
+              <Route path="/insights" element={<AIInsights />} />
+              <Route path="/incidents" element={<IncidentHistory />} />
+              <Route path="/blocked-ips" element={<BlockedIPs />} />
+              <Route path="/minibank" element={<MiniBank />} />
+              <Route path="/apikeys" element={<APIKeys />} />
+              <Route path="/settings" element={<Settings />} />
+            </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, CheckCircle, AlertCircle, Clock, Shield, Eye } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, CheckCircle, AlertCircle, Clock, Shield, Eye, Globe, User, Box, MapPin, Brain, Lightbulb } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { alertsApi } from '../../api/client';
+import { alertsApi, blockedIpsApi } from '../../api/client';
 import toast from 'react-hot-toast';
 
 const SEVERITY_CONFIG = {
@@ -46,7 +46,7 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
     <div className={`alert-item ${alert.severity}`} style={{ marginBottom: '0.75rem' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
         {selectable && (
-          <input type="checkbox" checked={selected} onChange={() => onSelect?.(alert.id)}
+          <input type="checkbox" checked={selected} onChange={() => onSelect?.(alert.id)} aria-label={`Select alert ${alert.title}`}
             style={{ marginTop: 4, accentColor: 'var(--accent-blue)', cursor: 'pointer', flexShrink: 0 }} />
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -70,11 +70,11 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-            {alert.source_app && <span>📦 {alert.source_app}</span>}
-            {alert.ip_address && <span className="font-mono">🌐 {alert.ip_address}</span>}
-            {alert.username && <span>👤 {alert.username}</span>}
-            {alert.endpoint && <span className="font-mono">📍 {alert.endpoint}</span>}
-            <span>🕐 {timeAgo}</span>
+            {alert.source_app && <span className="meta-with-icon"><Box size={13} aria-hidden="true"/>{alert.source_app}</span>}
+            {alert.ip_address && <span className="font-mono meta-with-icon"><Globe size={13} aria-hidden="true"/>{alert.ip_address}</span>}
+            {alert.username && <span className="meta-with-icon"><User size={13} aria-hidden="true"/>{alert.username}</span>}
+            {alert.endpoint && <span className="font-mono meta-with-icon"><MapPin size={13} aria-hidden="true"/>{alert.endpoint}</span>}
+            <span className="meta-with-icon"><Clock size={13} aria-hidden="true"/>{timeAgo}</span>
           </div>
 
           {/* Actions row */}
@@ -113,7 +113,6 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
             {alert.ip_address && (
               <button className="btn btn-danger btn-sm" onClick={async () => {
                 try {
-                  const { blockedIpsApi } = await import('../../api/client');
                   await blockedIpsApi.block({ ip_address: alert.ip_address, reason: `Blocked from alert: ${alert.title}` });
                   toast.success(`IP ${alert.ip_address} blocked successfully`);
                 } catch (err) {
@@ -134,7 +133,7 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
           {alert.ai_explanation && (
             <div className="ai-panel" style={{ marginBottom: '0.75rem' }}>
               <div className="ai-header">
-                <div className="ai-icon">🤖</div>
+                <div className="ai-icon"><Brain size={19}/></div>
                 <div>
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>AI Threat Analysis</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>NeuroShield Intelligence Engine</div>
@@ -152,7 +151,7 @@ export default function AlertCard({ alert, onStatusChange, onViewInsight, select
           )}
           {alert.ai_recommendation && (
             <div style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.15)', borderRadius: 'var(--radius-sm)', padding: '0.75rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-blue)', marginBottom: '0.5rem' }}>💡 Recommended Actions</div>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-blue)', marginBottom: '0.5rem' }} className="meta-with-icon"><Lightbulb size={15}/>Recommended Actions</div>
               <div className="ai-content" style={{ fontSize: '0.8rem' }}>
                 {alert.ai_recommendation.split('\n').map((line, i) => (
                   <React.Fragment key={i}>{line}<br /></React.Fragment>

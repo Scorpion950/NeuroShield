@@ -4,12 +4,13 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 import { format } from 'date-fns';
+import { BarChart3, PieChart as PieChartIcon, LayoutGrid } from 'lucide-react';
 
 const SEVERITY_COLORS = {
   critical: '#ef4444', high: '#f97316', medium: '#f59e0b', low: '#10b981'
 };
 
-const CHART_COLORS = ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#f97316'];
+const CHART_COLORS = ['#65dfc6', '#8bb9cf', '#b6b1ef', '#efc575', '#6d9baf', '#e5a58a', '#7bd4ac'];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -36,7 +37,7 @@ export function SeverityTimelineChart({ data }) {
   if (formatted.length === 0) {
     return (
       <div className="empty-state" style={{ padding: '2rem' }}>
-        <div className="empty-state-icon">📊</div>
+        <div className="empty-state-icon"><BarChart3 size={34} strokeWidth={1.6}/></div>
         <h3>No timeline data</h3>
         <p>Threat activity will appear here as alerts are detected</p>
       </div>
@@ -71,7 +72,7 @@ export function AttackTypeChart({ data }) {
   const formatted = data?.map((d, i) => ({ name: d.attack_type?.replace(' Attack', '').replace('Cross-Site Scripting', 'XSS'), count: d.count, fill: CHART_COLORS[i % CHART_COLORS.length] })) || [];
 
   if (formatted.length === 0) {
-    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon">📊</div><h3>No attack data</h3></div>;
+    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon"><BarChart3 size={34} strokeWidth={1.6}/></div><h3>No attack data</h3></div>;
   }
 
   return (
@@ -101,7 +102,7 @@ export function SeverityPieChart({ data }) {
   const total = formatted.reduce((sum, d) => sum + d.value, 0);
 
   if (formatted.length === 0) {
-    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon">🥧</div><h3>No severity data</h3></div>;
+    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon"><PieChartIcon size={34} strokeWidth={1.6}/></div><h3>No severity data</h3></div>;
   }
 
   return (
@@ -134,7 +135,7 @@ export function AppDistributionChart({ data }) {
   const formatted = data?.map((d, i) => ({ name: d.source_app || 'Unknown', count: d.count, fill: CHART_COLORS[i % CHART_COLORS.length] })) || [];
 
   if (formatted.length === 0) {
-    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon">📱</div><h3>No app data</h3></div>;
+    return <div className="empty-state" style={{ padding: '2rem' }}><div className="empty-state-icon"><LayoutGrid size={34} strokeWidth={1.6}/></div><h3>No app data</h3></div>;
   }
 
   return (

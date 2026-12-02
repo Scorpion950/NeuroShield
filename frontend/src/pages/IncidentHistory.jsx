@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { incidentsApi } from '../api/client';
-import { Clock, CheckCircle, AlertTriangle, Search, RefreshCw, FileText, XCircle, Eye } from 'lucide-react';
+import { Clock, CheckCircle, AlertTriangle, Search, RefreshCw, FileText, XCircle, Eye, X } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -26,6 +26,14 @@ export default function IncidentHistory() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [selectedIncident, setSelectedIncident] = useState(null);
+
+  useEffect(() => {
+    if (!selectedIncident) return;
+    const onKey = event => { if (event.key === 'Escape') setSelectedIncident(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedIncident]);
 
   const fetchIncidents = useCallback(async () => {
     setLoading(true);
@@ -51,9 +59,9 @@ export default function IncidentHistory() {
   return (
     <div>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ marginBottom: '0.25rem' }}>Incident History</h1>
+          <div className="console-kicker">INVESTIGATION / INCIDENTS</div><h1 style={{ marginBottom: '0.25rem' }}>Incident History</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Review and track resolved security incidents
           </p>
@@ -90,7 +98,7 @@ export default function IncidentHistory() {
       </div>
 
       {/* Summary cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.875rem', marginBottom: '1.5rem' }}>
+      <div className="responsive-four" style={{ marginBottom: '1.5rem' }}>
         {[
           { label: 'Total', count: incidents.length, color: 'var(--accent-blue)' },
           { label: 'Open', count: incidents.filter(i => i.status === 'open').length, color: 'var(--medium)' },
@@ -163,7 +171,7 @@ export default function IncidentHistory() {
                         </div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <button className="btn btn-secondary btn-sm" style={{ fontSize: '0.78rem' }}>
+                        <button className="btn btn-secondary btn-sm" style={{ fontSize: '0.78rem' }} onClick={() => setSelectedIncident(incident)} aria-label={`View incident ${incident.title}`}>
                           <Eye size={12} />
                           View
                         </button>
@@ -176,6 +184,22 @@ export default function IncidentHistory() {
           </div>
         )}
       </div>
+      {selectedIncident && <div className="modal-overlay" onClick={() => setSelectedIncident(null)}>
+        <section className="modal" role="dialog" aria-modal="true" aria-labelledby="incident-modal-title" onClick={event => event.stopPropagation()}>
+          <div className="modal-header"><h2 id="incident-modal-title" className="modal-title">Incident details</h2><button className="btn btn-secondary btn-icon" aria-label="Close incident details" onClick={() => setSelectedIncident(null)}><X size={18}/></button></div>
+          <h3 style={{ marginBottom: 12 }}>{selectedIncident.title}</h3>
+          <p style={{ marginBottom: 20 }}>{selectedIncident.description || 'No description has been recorded for this incident.'}</p>
+          <dl className="incident-detail-grid">
+            <div><dt>Severity</dt><dd><span className={`badge badge-${selectedIncident.severity}`}>{selectedIncident.severity}</span></dd></div>
+            <div><dt>Status</dt><dd>{selectedIncident.status}</dd></div>
+            <div><dt>Assigned to</dt><dd>{selectedIncident.assigned_to || 'Unassigned'}</dd></div>
+            <div><dt>Created</dt><dd>{selectedIncident.created_at ? new Date(parseUTC(selectedIncident.created_at)).toLocaleString() : 'Unknown'}</dd></div>
+          </dl>
+          {selectedIncident.notes && <div className="incident-notes"><strong>Investigation notes</strong><p>{selectedIncident.notes}</p></div>}
+          {Array.isArray(selectedIncident.timeline) && selectedIncident.timeline.length > 0 && <div className="incident-notes"><strong>Activity timeline</strong><ul>{selectedIncident.timeline.map((item, i) => <li key={i}>{item.event || 'Event'}{item.time ? ` · ${new Date(item.time).toLocaleString()}` : ''}</li>)}</ul></div>}
+          <div className="modal-footer"><button className="btn btn-primary" onClick={() => setSelectedIncident(null)}>Done</button></div>
+        </section>
+      </div>}
     </div>
   );
 }

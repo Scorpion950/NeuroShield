@@ -11,8 +11,9 @@ const apiLimiter = rateLimit({
 
 // Strict Login Rate Limiter to prevent brute force on admin panel
 const loginLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour window
-  max: 5, // Limit each IP to 5 login requests per hour
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many login attempts, please try again after an hour' }

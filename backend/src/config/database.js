@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('crypto');
+const config = require('./config');
 
 let pool;
 
@@ -8,9 +9,9 @@ function getPool() {
   if (!pool) {
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL?.includes('neon.tech') || process.env.NODE_ENV === 'production'
-        ? { rejectUnauthorized: false }
-        : false
+      // Hosted PostgreSQL URLs should include sslmode=require (Neon provides this).
+      connectionTimeoutMillis: 8000,
+      ...(process.env.DATABASE_URL?.includes('neon.tech') && !process.env.DATABASE_URL.includes('sslmode=') ? { ssl: { rejectUnauthorized: true } } : {})
     });
     pool.on('error', (err) => {
       console.error('[DB] Unexpected pool error:', err.message);
@@ -176,42 +177,51 @@ async function initializeDatabase() {
 }
 
 async function seedAdmins() {
-  const username = process.env.ADMIN_USERNAME?.trim();
+  const username = config.OWNER_USERNAME;
   const password = process.env.ADMIN_PASSWORD;
-
-  if (!username || !password) {
-    console.warn('[DB] Admin seed skipped: configure ADMIN_USERNAME and ADMIN_PASSWORD in the environment.');
-    return;
-  }
-
-  const existing = await queryOne('SELECT id FROM users WHERE username = $1', [username]);
-  if (existing) return;
-
-  const hash = bcrypt.hashSync(password, 10);
-  await execute(
-    `INSERT INTO users (id, username, password, email, role, created_by) VALUES ($1, $2, $3, $4, 'super_admin', 'system')`,
-    [randomUUID(), username, hash, null]
-  );
-  console.log('[DB] Initial super-admin account created from environment configuration.');
+  const conn = await getPool().connect();
+  try {
+    await conn.query('BEGIN');
+    await conn.query("SELECT pg_advisory_xact_lock(857311)");
+    const existing = (await conn.query('SELECT id FROM users WHERE username = $1', [username])).rows[0];
+    if (!existing) {
+      if (!password || password.length < 12 || Buffer.byteLength(password) > 72) throw new Error('Set ADMIN_PASSWORD to a strong password of 12–72 bytes to initialize the owner.');
+      await conn.query("INSERT INTO users (id, username, password, role, created_by) VALUES ($1,$2,$3,'super_admin','system')", [randomUUID(), username, bcrypt.hashSync(password, 12)]);
+    } else {
+      await conn.query("UPDATE users SET role = 'super_admin', is_active = 1 WHERE id = $1", [existing.id]);
+    }
+    // Preserve historical evidence while removing all other console access.
+    await conn.query('UPDATE users SET is_active = 0 WHERE username <> $1 AND is_active <> 0', [username]);
+    // Remove the disabled accounts' profile labels and credentials from the account table.
+    // Their IDs are kept so historical incident references are not lost.
+    const previous = (await conn.query("SELECT id FROM users WHERE username <> $1 AND username NOT LIKE 'retired-%'", [username])).rows;
+    for (const row of previous) {
+      await conn.query("UPDATE users SET username=$1, email=NULL, password=$2, is_active=0 WHERE id=$3", ['retired-'+row.id, bcrypt.hashSync(randomUUID(), 10), row.id]);
+    }
+    await conn.query("UPDATE api_keys SET is_active = 0 WHERE (created_by IS NULL OR (created_by <> $1 AND created_by <> 'system')) AND is_active <> 0", [username]);
+    await conn.query('COMMIT');
+  } catch (err) { await conn.query('ROLLBACK'); throw err; }
+  finally { conn.release(); }
 }
 
 async function seedMiniBank() {
   const existing = await queryOne("SELECT id FROM applications WHERE id = 'app-minibank-001'");
   if (!existing) {
     await execute(
-      `INSERT INTO applications (id, name, description, url, type, status, is_internal) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO applications (id, name, description, url, type, status, is_internal) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
       ['app-minibank-001', 'MiniBank', 'Simulated Banking Application - Internal Demo', '/minibank', 'banking', 'active', 1]
     );
     console.log('[DB] MiniBank application registered');
   }
 
-  const existingKey = await queryOne("SELECT id FROM api_keys WHERE id = 'key-minibank-001'");
-  if (!existingKey) {
-    await execute(
-      `INSERT INTO api_keys (id, key_value, name, application_id, created_by, is_active, permissions) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      ['key-minibank-001', 'mb-api-key-neuroshield-internal-2024', 'MiniBank Internal Key', 'app-minibank-001', 'system', 1, 'ingest']
-    );
-    console.log('[DB] MiniBank API key created');
+  const configuredKey = process.env.MINIBANK_API_KEY;
+  // The standalone simulator is optional; never seed a publicly known credential.
+  if (configuredKey && configuredKey.length >= 32 && configuredKey.startsWith('ns-')) {
+    await execute(`INSERT INTO api_keys (id, key_value, name, application_id, created_by, is_active, permissions)
+      VALUES ('key-minibank-001', $1, 'MiniBank Internal Key', 'app-minibank-001', 'system', 1, 'ingest')
+      ON CONFLICT (id) DO UPDATE SET key_value = EXCLUDED.key_value, is_active = CASE WHEN api_keys.key_value = EXCLUDED.key_value THEN api_keys.is_active ELSE 1 END`, [configuredKey]);
+  } else {
+    await execute("UPDATE api_keys SET is_active = 0 WHERE id = 'key-minibank-001'");
   }
 }
 

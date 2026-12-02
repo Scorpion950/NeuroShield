@@ -7,12 +7,15 @@ const { broadcastAlert } = require('../services/threatDetection');
 const { randomUUID: uuidv4 } = require('crypto');
 const router = express.Router();
 
+// Verify a key without creating an incident or log.
+router.get('/verify', apiKeyAuth, (req, res) => res.json({ success: true, application: req.sourceApp }));
+
 // POST /api/ingest/log
 router.post('/log', apiKeyAuth, async (req, res) => {
   try {
     const { level, message, ip_address, username, endpoint, method, status_code, payload, metadata } = req.body;
 
-    if (!message) {
+    if (typeof message !== 'string' || !message.trim() || message.length > 20000) {
       return res.status(400).json({ success: false, message: 'Log message is required.' });
     }
 
@@ -56,6 +59,7 @@ router.post('/batch', apiKeyAuth, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Maximum 100 logs per batch.' });
     }
 
+    if (logs.some(log => !log || typeof log.message !== 'string' || !log.message.trim() || log.message.length > 20000)) return res.status(400).json({ success:false,message:'Each log must include a valid message.' });
     const results = [];
     let totalThreats = 0;
 

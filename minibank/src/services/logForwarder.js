@@ -1,9 +1,10 @@
 const axios = require('axios');
 
 const NEUROSHIELD_URL = process.env.NEUROSHIELD_URL || 'http://localhost:5000';
-const MINIBANK_API_KEY = process.env.MINIBANK_API_KEY || 'mb-api-key-neuroshield-internal-2024';
+const MINIBANK_API_KEY = process.env.MINIBANK_API_KEY;
 
 async function sendLog(logData) {
+  if (!MINIBANK_API_KEY) return;
   try {
     await axios.post(`${NEUROSHIELD_URL}/api/ingest/log`, logData, {
       headers: { 'X-API-Key': MINIBANK_API_KEY, 'Content-Type': 'application/json' },

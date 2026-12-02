@@ -69,7 +69,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 });
 
 // GET /api/blocked-ips/check/:ip
-router.get('/check/:ip', async (req, res) => {
+router.get('/check/:ip', require('../middleware/apiKeyAuth').apiKeyAuth, async (req, res) => {
   try {
     const entry = await queryOne('SELECT * FROM blocked_ips WHERE ip_address = $1 AND is_active = 1', [req.params.ip]);
     if (entry) {
@@ -77,7 +77,7 @@ router.get('/check/:ip', async (req, res) => {
         await execute('UPDATE blocked_ips SET is_active = 0 WHERE id = $1', [entry.id]);
         return res.json({ blocked: false });
       }
-      return res.json({ blocked: true, reason: entry.reason, blocked_by: entry.blocked_by, since: entry.created_at });
+      return res.json({ blocked: true, since: entry.created_at });
     }
     res.json({ blocked: false });
   } catch (err) {

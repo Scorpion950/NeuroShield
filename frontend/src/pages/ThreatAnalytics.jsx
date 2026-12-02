@@ -26,12 +26,12 @@ export default function ThreatAnalytics() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+      <div className="page-header">
         <div>
-          <h1>Threat Analytics</h1>
+          <div className="console-kicker">DETECTION / ANALYTICS</div><h1>Threat Analytics</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Visual insights into threat patterns and attack trends</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {TIME_RANGES.map(r => (
             <button key={r.value} className={`filter-chip ${timeRange === r.value ? 'active' : ''}`}
               onClick={() => setTimeRange(r.value)}>
@@ -42,7 +42,7 @@ export default function ThreatAnalytics() {
       </div>
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        <div className="responsive-two">
           {[1,2,3,4].map(i => <div key={i} className="skeleton" style={{ height: 280, borderRadius: 'var(--radius-lg)' }} />)}
         </div>
       ) : (

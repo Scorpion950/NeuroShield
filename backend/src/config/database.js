@@ -198,6 +198,7 @@ async function initializeDatabase() {
   await client.query('CREATE INDEX IF NOT EXISTS idx_blocked_ips_active ON blocked_ips(is_active, created_at DESC)');
   await client.query('CREATE INDEX IF NOT EXISTS idx_incidents_status_created ON incidents(status, created_at DESC)');
 
+  await require('./assistantMigration').migrateAssistant(client);
   await migrateLegacyApiKeys();
   await seedAdmins();
   await seedMiniBank();

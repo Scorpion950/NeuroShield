@@ -67,6 +67,10 @@
   text-decoration: none;
 }
 
+.ns-home a:hover {
+  color: inherit;
+}
+
 .ns-home button {
   font: inherit;
   cursor: pointer;
@@ -190,19 +194,21 @@
 .ns-nav-cta {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 16px;
+  justify-content: center;
+  padding: 9px 18px;
   border: 1px solid var(--ns-navy);
   border-radius: 6px;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.2;
   color: #ffffff !important;
   background: var(--ns-navy);
   white-space: nowrap;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
 
 .ns-nav-cta:hover {
+  color: #ffffff !important;
   background: var(--ns-deep-navy);
   border-color: var(--ns-deep-navy);
 }
@@ -311,7 +317,7 @@
   flex-wrap: wrap;
 }
 
-.ns-primary {
+.ns-home .ns-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -324,16 +330,17 @@
   border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
-.ns-primary:hover {
+.ns-home .ns-primary:hover {
+  color: #ffffff !important;
   background: var(--ns-deep-navy);
   border-color: var(--ns-deep-navy);
   transform: translateY(-1px);
 }
 
-.ns-secondary-btn {
+.ns-home .ns-secondary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,16 +349,17 @@
   padding: 12px 22px;
   background: #ffffff;
   border: 1px solid var(--ns-border-strong);
-  color: var(--ns-navy);
+  color: #152849;
   border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
-.ns-secondary-btn:hover {
-  background: var(--ns-bg-soft);
-  border-color: var(--ns-blue);
+.ns-home .ns-secondary-btn:hover {
+  color: #152849;
+  background: #EDF2F7;
+  border-color: #6486B5;
   transform: translateY(-1px);
 }
 
@@ -2165,8 +2173,8 @@
   color: var(--ns-navy);
 }
 
-.ns-textlink:hover {
-  color: var(--ns-blue);
+.ns-home .ns-textlink:hover {
+  color: var(--ns-navy);
   border-bottom-color: var(--ns-blue);
 }
 
@@ -2380,6 +2388,7 @@
 
   .ns-hero-globe-mask {
     width: clamp(340px, 60vw, 540px);
+    margin-top: 72px;
   }
 
   .ns-capabilities {

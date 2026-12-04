@@ -17,7 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import BrandLogo from '../brand/BrandLogo';
-import LiveFeedStatus from '../common/LiveFeedStatus';
 
 const NAV_GROUPS = [
   {
@@ -47,16 +46,8 @@ const NAV_GROUPS = [
   },
 ];
 
-const TELEMETRY_LABELS = {
-  connected: 'Stream active',
-  connecting: 'Connecting…',
-  reconnecting: 'Reconnecting…',
-  failed: 'Stream failed',
-  disconnected: 'Offline',
-};
-
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
-  const { liveAlerts, connectionState } = useAlerts();
+  const { liveAlerts } = useAlerts();
   const activeCount = liveAlerts.filter((a) => a.status === 'active' || !a.status).length;
   const mobileCloseRef = useRef(null);
 
@@ -127,15 +118,6 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onClose }) {
         </nav>
 
         <div className="sidebar-footer">
-          {!collapsed && (
-            <div className="sidebar-connection">
-              <LiveFeedStatus state={connectionState} indicatorOnly />
-              <span>
-                <strong>Event stream</strong>
-                <small>{TELEMETRY_LABELS[connectionState] || 'Offline'}</small>
-              </span>
-            </div>
-          )}
           <button
             type="button"
             className="nav-item collapse-control"

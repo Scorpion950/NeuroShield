@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "reset-owner": "node scripts/reset-owner.js",
+    "migrate:assistant": "node scripts/migrate-assistant.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

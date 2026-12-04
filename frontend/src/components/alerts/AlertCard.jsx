@@ -1,3 +1,4 @@
+import AIResponse from '../common/AIResponse';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -276,12 +277,7 @@ export default function AlertCard({
                 </div>
               </div>
               <div className="ai-content" style={{ fontSize: '0.82rem' }}>
-                {alert.ai_explanation.split('\n').map((line, i) => (
-                  <React.Fragment key={i}>
-                    {line.replace(/\*\*(.*?)\*\*/g, '$1')}
-                    <br />
-                  </React.Fragment>
-                ))}
+                <AIResponse>{alert.ai_explanation}</AIResponse>
               </div>
             </div>
           )}
@@ -293,12 +289,7 @@ export default function AlertCard({
                 Recommended Actions
               </div>
               <div className="ai-content" style={{ fontSize: '0.8rem' }}>
-                {alert.ai_recommendation.split('\n').map((line, i) => (
-                  <React.Fragment key={i}>
-                    {line}
-                    <br />
-                  </React.Fragment>
-                ))}
+                <AIResponse>{alert.ai_recommendation}</AIResponse>
               </div>
             </div>
           )}

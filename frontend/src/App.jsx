@@ -6,6 +6,7 @@ import { AlertProvider } from './context/AlertContext';
 
 import Sidebar from './components/layout/Sidebar';
 import Navbar from './components/layout/Navbar';
+import AIChatbot from './components/AIChatbot';
 import { BrandMark } from './components/brand/BrandLogo';
 
 import Login from './pages/Login';
@@ -161,6 +162,7 @@ const DashboardLayout = () => {
           </PageErrorBoundary>
         </main>
       </div>
+      <AIChatbot />
     </div>
   );
 };

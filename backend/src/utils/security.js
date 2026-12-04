@@ -57,6 +57,10 @@ function sanitizePromptText(value, maxLen = 500) {
 function redactSensitiveData(value) {
   if (typeof value !== 'string') return '';
   return value
+    .replace(/-----BEGIN [\s\S]*?PRIVATE KEY-----[\s\S]*?-----END [\s\S]*?PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+    .replace(/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s]+/gi, '[REDACTED_CONNECTION_STRING]')
+    .replace(/\b(?:AIza[\w-]{20,}|gh[pousr]_[\w]{20,}|sk-[\w-]{20,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b/g, '[REDACTED_CREDENTIAL]')
+    .replace(/\b(password|passwd|pwd|secret|token|api[ _-]?key|session[ _-]?id)\s+(?:is|equals)\s+[^\s,;]+/gi, '$1 [REDACTED]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
     .replace(/\bns-[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_API_KEY]')
     .replace(/\b(password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie)\s*[:=]\s*([^\s,;]+)/gi, '$1=[REDACTED]');

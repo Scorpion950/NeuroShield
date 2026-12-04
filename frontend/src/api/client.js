@@ -97,10 +97,21 @@ export const insightsApi = {
   },
 };
 
-// Chat
+// Persistent Security Assistant
 export const chatApi = {
-  sendMessage: (message, conversationHistory = []) =>
-    api.post('/insights/chat', { message, conversationHistory }),
+  list: (offset = 0) => api.get('/assistant/conversations', { params: { offset } }),
+  create: (id) => api.post('/assistant/conversations', { id }),
+  get: (id, before) => api.get(`/assistant/conversations/${id}`, { params: { before } }),
+  rename: (id, title) => api.patch(`/assistant/conversations/${id}`, { title }),
+  remove: (id) => api.delete(`/assistant/conversations/${id}`),
+  send: (id, data) => api.post(`/assistant/conversations/${id}/messages`, data, { timeout: 30000 }),
+  memory: () => api.get('/assistant/memory'),
+  enableMemory: (enabled) => api.patch('/assistant/memory', { enabled }),
+  saveMemory: (content, id) => id
+    ? api.patch(`/assistant/memory/${id}`, { content, approved: true })
+    : api.post('/assistant/memory', { content, approved: true }),
+  deleteMemory: (id) => api.delete(`/assistant/memory/${id}`),
+  clearMemory: () => api.delete('/assistant/memory', { data: { confirm: true } }),
 };
 
 // Incidents

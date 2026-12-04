@@ -76,7 +76,7 @@ General application logging focuses on unstructured text records for debugging c
 
 NeuroShield narrows that gap with a full-stack application security monitoring pipeline designed for practical portfolio engineering and self-hosted workspace supervision. Monitored backends submit structured HTTP/application events authenticated with per-application `X-API-Key` credentials. Every incoming log is normalized, inspected by eight deterministic security rules (brute force, suspicious logins, SQL injection, XSS, unauthorized admin path access, privilege escalation parameters, high request rates, and abnormal user traversal), deduplicated into PostgreSQL alert records, and pushed immediately to open browser sessions via Server-Sent Events (SSE).
 
-An owner-only console gives the administrator tools to triage alert status, correlate alerts into trackable incidents, manage SHA-256 hashed ingestion keys, inspect analytics trends, consult rule-based or optional Gemini-backed security assistance, maintain an application-queryable IP blocklist, and run controlled attack simulations inside the built-in **MiniBank** laboratory.
+An owner-only console gives the administrator tools to triage alert status, correlate alerts into trackable incidents, manage SHA-256 hashed ingestion keys, inspect analytics trends, consult deterministic security reports and the optional Gemini-backed assistant, maintain an application-queryable IP blocklist, and run controlled attack simulations inside the built-in **MiniBank** laboratory.
 
 > **Scope note:** NeuroShield is a portfolio and engineering monitoring platform. It is not an enterprise-certified SIEM/SOAR product or a drop-in replacement for commercial cloud WAF or network firewall appliances.
 
@@ -113,7 +113,7 @@ An owner-only console gives the administrator tools to triage alert status, corr
 ### AI-Assisted Security Analysis
 
 - **Deterministic Per-Alert Guidance**: Every generated alert receives immediate remediation explanations and checklists derived deterministically from matching rule evidence (`AI_TEMPLATES`) without adding external API latency to ingestion.
-- **Optional Gemini Security Assistant**: When `GEMINI_API_KEY` is configured, `POST /api/insights/chat` sends redacted 24-hour posture telemetry isolated inside `<untrusted_telemetry_data>` boundaries to `gemini-2.5-flash` (12-second timeout). If the key is omitted or the API times out, chat seamlessly falls back to keyword-matched deterministic guidance (`FALLBACK_RULES`).
+- **Persistent Security Assistant**: A responsive conversation workspace with safe Markdown, code/response copying, history, retries, and explicitly approved long-term memory. The owner-only `/api/assistant` endpoints store conversations and memory in PostgreSQL. Gemini failures preserve the question and offer retry; deterministic detection reports remain available separately.
 
 ### IP Attribution and Blocklist Records
 
@@ -327,7 +327,7 @@ sequenceDiagram
 | **Owner-Only Password Session Versioning** | Changing a password without invalidating active JWTs leaves compromised sessions open until expiry. JWTs embed `version = sha256(passwordHash)` checked in `authMiddleware` on every request; `PUT /api/auth/password` and `reset-owner.js` invalidate prior tokens immediately. | Checks DB `users` row per authenticated console call (negligible for single-owner traffic; simplifies token revocation without Redis). |
 | **Spoof-Resistant IP Extraction** | Naively reading `req.headers['x-forwarded-for'][0]` lets attackers forge source IPs. `extractClientIp()` walks headers right-to-left skipping private/loopback/CGNAT hops only when `VERCEL` or `TRUST_PROXY=1` with a trusted immediate socket peer is confirmed. | Cannot bypass commercial proxies/VPNs; an upstream proxy stripping/altering headers limits attribution to what the proxy forwards. |
 | **SSE Sync Without Stale Resurrection** | Deleting alerts concurrently with background refreshes can cause deleted items to reappear in React state. `AlertContext` keeps a 60s `deletedIdsRef` tombstone map, `alerts.js` broadcasts `alerts_deleted` SSE events and recalculates `applications` alert counters on DELETE, and `Dashboard` uses sequence guards (`reqSeqRef`). | Per-process `sseClients` works for single-node hosts; serverless instances (`Vercel`) drop idle streams across cold starts, mitigated by `refreshIntervalSec` polling. |
-| **Prompt-Injection Defenses on Gemini Chat** | Telemetry titles and URLs come from untrusted attackers. `aiProcessor.js` strips ASCII control chars, redacts `Bearer` tokens/`ns-` keys/`password=` pairs (`redactSensitiveData`), wraps telemetry in `<untrusted_telemetry_data>`, and constrains Gemini `2.5 Flash` to passive observation with a 12s timeout fallback. | Deterministic keyword rules handle offline/unconfigured mode cleanly, though freeform conversational nuance requires `GEMINI_API_KEY`. |
+| **Prompt-Injection Defenses on Gemini Chat** | Telemetry titles and URLs come from untrusted attackers. `aiProcessor.js` strips ASCII control chars, redacts `Bearer` tokens/`ns-` keys/`password=` pairs (`redactSensitiveData`), separates fresh telemetry, approved memory and conversation history from trusted instructions, and constrains Gemini to advisory responses with a 12s timeout. | Provider failures return an explicit error and preserve the question for retry; deterministic detection reports remain available. |
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -342,7 +342,7 @@ sequenceDiagram
 | Backend Runtime | Node.js `20+` (verified on `24.20.0`), Express `4.18` | REST API, rule engine, SSE live feed, owner session middleware |
 | Database | PostgreSQL via `pg` `8.21` | Relational schema, parameterized queries, transactional key creation/rotation, advisory startup locks |
 | Security Controls | `bcryptjs` `2.4`, `jsonwebtoken` `9.0`, `express-rate-limit` `7.2`, Node `crypto` / `net` | Password hashing (cost 12), versioned JWT auth, route rate limiters, SHA-256 keys, CIDR/IPv6 normalization |
-| AI Integration | `@google/generative-ai` `0.24` (`gemini-2.5-flash`) | Optional contextual chat assistant with deterministic rule fallback |
+| AI Integration | `@google/generative-ai` `0.24` (`gemini-2.5-flash`) | Persistent contextual chat with explicit provider failures |
 | Demo Client &amp; Hosting | Express + Axios (`minibank/`), Vercel (`vercel.json` + `api/index.js`) | Standalone simulation emitter, static asset build (`frontend/dist`) + Node serverless rewrite |
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -483,7 +483,7 @@ Confirmed directly from `backend/src/`, `minibank/src/`, `.env.example`, and `ba
 | `ADMIN_USERNAME` | Recommended | `yash` | `backend/.env` / Vercel | Single owner username allowed to sign in (`OWNER_USERNAME`) |
 | `ADMIN_PASSWORD` | First boot / Reset | `""` | `backend/.env` (temporary) | Initial owner password (`12–72` UTF-8 bytes); remove from `.env` once seeded or rotated |
 | `JWT_EXPIRES_IN` | Optional | `24h` | `backend/.env` / Vercel | JWT token lifetime |
-| `GEMINI_API_KEY` | Optional | `""` | `backend/.env` / Vercel | Enables `gemini-2.5-flash` responses on `POST /api/insights/chat`; omitted = deterministic rules |
+| `GEMINI_API_KEY` | Optional | `""` | `backend/.env` / Vercel | Enables assistant responses; omitted = saved messages with retryable configuration errors |
 | `FRONTEND_URL` | Optional | `""` | `backend/.env` / Vercel | Additional allowed CORS origin in production |
 | `TRUST_PROXY` | Optional | `""` | `backend/.env` | Set `1` behind a local/Docker reverse proxy (`loopback, linklocal, uniquelocal`) |
 | `PORT` | Optional | `5000` | `backend/.env` | HTTP listening port for standalone Node backend |
@@ -566,7 +566,7 @@ Open `http://localhost:5173/` for the public landing page, or sign in via **Sign
 | Startup error: `Set ADMIN_PASSWORD ... 12-72 bytes` | Empty database with missing initial `ADMIN_PASSWORD` | Set a temporary 12+ character `ADMIN_PASSWORD` in `backend/.env`, boot once, then clear it |
 | Startup throws `JWT_SECRET must be configured` | Running with `NODE_ENV=production` and short/missing `JWT_SECRET` | Generate a `32+` char secret and set `JWT_SECRET` |
 | `401` on login with valid password | `ADMIN_USERNAME` does not match the username entered | Sign in with the exact `ADMIN_USERNAME` value configured in `.env` |
-| AI Assistant returns deterministic rules | `GEMINI_API_KEY` unset, invalid, or timed out (`12s`) | Add a valid `GEMINI_API_KEY` or continue using deterministic fallback guidance |
+| AI Assistant cannot respond | `GEMINI_API_KEY` unset, invalid, rate limited, or timed out (`12s`) | Check the key and `GEMINI_MODEL`, then retry the saved message |
 | Port `5000` or `5173` already in use | Previous local server still running | Stop existing Node processes or override `PORT` (`backend/.env`) |
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -663,7 +663,7 @@ NeuroShield ships an isolated demonstration application (**MiniBank**) specifica
 - Defensive HTTP response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) plus `Cache-Control: no-store` on `/api/*`.
 - Strict CORS origin allowlist (`localhost` dev ports + configured `FRONTEND_URL`).
 - Parameterized PostgreSQL queries throughout all routes and migrations (`$1, $2, ...` bindings).
-- Secret redaction (`Bearer`, `ns-` keys, credential fields) and untrusted XML delimiters before Gemini prompt assembly.
+- Secret redaction (`Bearer`, `ns-` keys, credential fields) and separate untrusted JSON context before Gemini prompt assembly.
 
 ### Current Architectural Limitations
 
@@ -671,7 +671,7 @@ NeuroShield ships an isolated demonstration application (**MiniBank**) specifica
 - **In-Process Detection Windows &amp; SSE**: `requestWindows`, `excessWindowMap`, `userActivityMap`, and `sseClients` reside in Node process memory. On horizontally scaled hosts or serverless runtimes (such as Vercel functions across cold starts), sliding counters and open SSE connections are not shared across instances. Persistent multi-instance deployments require an external store/pub-sub layer (e.g., Redis), which is not currently implemented.
 - **Application-Level IP Blocklist**: Recording an IP in `blocked_ips` does **not** alter operating system or CDN firewall rules automatically; target applications must query `GET /api/blocked-ips/check/:ip` to enforce blocks.
 - **Telemetry Integrity &amp; Proxy Attribution**: Client IP accuracy depends on monitored apps forwarding truthful event metadata or running behind non-spoofable proxies; VPNs, NAT, and Tor exit nodes limit identity attribution.
-- **AI Guidance**: Gemini `2.5 Flash` is advisory only and summarizes 24h alerts; deterministic templates and fallback checklists govern all real-time classification.
+- **AI Guidance**: Gemini is advisory only and receives bounded fresh telemetry; deterministic detection rules govern real-time classification.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -681,7 +681,7 @@ NeuroShield ships an isolated demonstration application (**MiniBank**) specifica
 
 | Check | Command | Environment / Scope |
 | --- | --- | --- |
-| Backend unit &amp; route tests | `npm test --prefix backend` | Uses Node built-in `node:test` runner (`owner-keys.test.js`, `security-workflows.test.js`) against real Express routers/middleware with an **in-memory mocked database adapter** (no live PostgreSQL connection). Covers owner auth, JWT invalidation, SHA-256 keys, SQLi/XSS `%`-decoding, secret redaction, IP extraction, blocked IP checks, incident pagination, and alert single/bulk deletion + SSE events (`6 / 6` passing). |
+| Backend unit &amp; route tests | `npm test --prefix backend` | Uses Node built-in `node:test` runner (`owner-keys.test.js`, `security-workflows.test.js`) against real Express routers/middleware with an **in-memory mocked database adapter**; assistant tests also offer opt-in isolated PostgreSQL coverage. Covers owner auth, JWT invalidation, SHA-256 keys, SQLi/XSS `%`-decoding, secret redaction, IP extraction, blocked IP checks, incident pagination, and alert single/bulk deletion + SSE events (10 default tests; PostgreSQL integration is skipped unless explicitly configured). |
 | Frontend production build | `npm run build --prefix frontend` | Compiles React + Vite production assets to `frontend/dist/`. |
 | Live DB &amp; Console Verification | Manual (`npm run dev` + `GET /api/health`) | Live PostgreSQL migrations, SSE delivery, Recharts rendering, and responsive breakpoints (`320px–1920px`) are verified against a running PostgreSQL instance and browser. Automated integration tests against live Postgres and frontend Jest/Vitest specs are not yet configured. |
 
@@ -722,24 +722,53 @@ The repository is structured for unified deployment on Vercel (`vercel.json`):
 - [x] 8 deterministic security detection rules with active-alert deduplication and SSE live broadcast
 - [x] Scoped SHA-256 `X-API-Key` lifecycle (`create`, `verify`, `rotate`, `revoke`, `activate`, `delete`)
 - [x] Incident CRUD lifecycle, alert correlation, Recharts analytics, CSV export, and Blocked IPs `/check/:ip` lookup
-- [x] Gemini 2.5 Flash security assistant with untrusted-data isolation and deterministic rule fallback
+- [x] Gemini security assistant with PostgreSQL conversations, approved memory, bounded context, and retry-safe failures
 - [x] Public landing page with responsive navigation, interactive console preview, and single-slide workflows carousel
 
 ### Partially Implemented / Architectural Tradeoffs
 
 - [~] Real-time SSE and brute-force/rate sliding windows (functional in single-instance Node; requires shared Redis state for serverless or clustered deployments)
-- [~] Automated testing (Express routers, key hashing, detection rules, and IP utils have 6 unit/mocked-DB tests; live PostgreSQL integration tests and React component tests are not yet present)
+- [~] Automated testing (Express routers, key hashing, detection rules, and IP utils cover owner/security routes and assistant validation; assistant PostgreSQL integration is opt-in; automated React component coverage remains limited)
 
 ### Planned Improvements
 
 - [ ] Shared Redis backend for multi-instance detection windows, rate limiters, and SSE pub/sub fan-out
-- [ ] Live PostgreSQL integration test suite and automated frontend Playwright CI workflow
+- [ ] Broader PostgreSQL integration coverage and automated frontend Playwright CI workflow
 - [ ] Exportable compliance/incident summary reports (PDF / JSON audit bundles)
 - [ ] Webhook notification targets (Slack / Discord / generic signed webhooks) for `critical` alerts
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ---
+
+## Persistent assistant and memory
+
+The Security Assistant is available throughout the authenticated console. Desktop uses a 760px workspace with expansion; mobile uses the visual viewport with safe-area spacing. Closing it or changing pages keeps the active conversation. History supports reopening, renaming, deleting, and loading earlier messages. PostgreSQL stores the content; localStorage contains only the selected conversation ID. Markdown rendering rejects HTML, remote images and unsafe links, and scrolls code/tables internally.
+
+Use **Memory settings ? Approve and save memory** to persist a preference or non-sensitive monitoring context. No telemetry, model output, or conversation is automatically converted into memory. Memories can be edited, individually deleted, or cleared after confirmation. Disabling memory prevents saves, edits and retrieval for subsequent requests; an already-running provider request cannot retract context already sent. Deleting a conversation leaves memory intact. Memory is capped at 100 entries of 500 characters; credential/log/score patterns are rejected conservatively. Do not enter secrets into chat or memory: redaction is defense in depth, not a guarantee for arbitrary text.
+
+**Migration before deployment:** configure `DATABASE_URL` for the target database and run:
+
+```bash
+npm run migrate:assistant --prefix backend
+```
+
+`backend/src/config/assistantMigration.js` additively creates `assistant_settings`, `assistant_conversations`, `assistant_messages`, `assistant_memories`, and `assistant_usage`, including owner foreign keys, ordering/uniqueness indexes and PostgreSQL text search. It is idempotent, also runs during normal startup, and does not reset existing records. The standalone migration does not invoke owner seeding or unrelated migrations. The database role needs schema/table/index creation permission. Deploy after migration succeeds.
+
+Keep `GEMINI_API_KEY` server-only. Optional `GEMINI_MODEL` defaults to the existing `gemini-2.5-flash`; verify model availability for your account when changing it. The existing `@google/generative-ai` SDK is retained (upstream deprecated); responses are non-streaming with a 12-second provider timeout. Errors and rate limits preserve messages for retry. PostgreSQL request IDs, per-conversation leases, and an eight-attempt/minute owner limit protect retries across Vercel instances. A terminated function's lease expires after 45 seconds. `/api/insights/chat` now returns 410 so stale clients refresh rather than submit browser-owned history.
+
+Context includes the last 16 completed messages, a bounded 6,000-character extractive summary of older messages, at most eight approved memories ranked with PostgreSQL text search, and selected current evidence plus bounded recent telemetry. Original messages are preserved. Summaries are lossy conversation context, never a source of saved memories. Long technical messages may be truncated in model context. Telemetry takes precedence over remembered statements; MiniBank and documentation IP ranges are identified as synthetic. The model has no action tools.
+
+Validation commands:
+
+```bash
+npm test --prefix backend
+npm run build --prefix frontend
+# Optional: set TEST_DATABASE_URL in the process environment, then:
+node --test backend/tests/assistant.test.js
+```
+
+The opt-in integration test uses real PostgreSQL in a randomly named `assistant_test_*` schema, removes only that schema, and mocks Gemini and the owner session. Default tests cover validation, context isolation, unavailable-provider errors and unauthenticated routes alongside existing regressions. Live Gemini availability and response quality require a separate smoke test; browser fixtures do not establish live database persistence.
 
 ## Contributing
 

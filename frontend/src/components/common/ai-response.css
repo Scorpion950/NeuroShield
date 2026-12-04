@@ -1,0 +1,18 @@
+.ai-response { min-width: 0; max-width: 100%; color: var(--text-primary); font-size: .9375rem; line-height: 1.65; overflow-wrap: anywhere; }
+.ai-response > :first-child { margin-top: 0; }
+.ai-response p, .ai-response ul, .ai-response ol, .ai-response blockquote { margin: .65em 0; }
+.ai-response h1, .ai-response h2, .ai-response h3, .ai-response h4 { font-size: 1.05em; margin: 1.2em 0 .5em; line-height: 1.4; }
+.ai-response ul, .ai-response ol { padding-left: 1.5em; }
+.ai-response li { margin: .25em 0; }
+.ai-response strong { color: var(--text-bright); font-weight: 650; }
+.ai-response a { color: #a8c9fa; text-decoration: underline; }
+.ai-response blockquote { padding-left: 1em; border-left: 3px solid var(--border); color: var(--text-secondary); }
+.ai-response code { font-size: .85em; background: var(--bg-primary); border-radius: 3px; padding: .15em .3em; }
+.ai-code-block { min-width: 0; margin: .8em 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-primary); overflow: hidden; }
+.ai-code-block pre { overflow: auto; padding: 12px; margin: 0; max-height: 420px; white-space: pre; }
+.ai-code-block code { overflow-wrap: normal; padding: 0; background: transparent; }
+.ai-code-block > button, .ai-copy-response { background: transparent; border: 0; color: var(--text-secondary); cursor: pointer; min-height: 36px; padding: 6px 10px; font-size: .8rem; }
+.ai-code-block > button:hover, .ai-copy-response:hover { color: var(--text-bright); background: var(--bg-hover); }
+.ai-table-scroll { max-width: 100%; overflow: auto; margin: .8em 0; }
+.ai-table-scroll table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.ai-table-scroll th, .ai-table-scroll td { padding: 8px 12px; border: 1px solid var(--border); min-width: 110px; text-align: left; }

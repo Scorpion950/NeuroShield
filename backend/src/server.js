@@ -123,6 +123,7 @@ app.use('/api/alerts', alertsRoutes);
 app.use('/api/applications', applicationsRoutes);
 app.use('/api/apikeys', apiKeysRoutes);
 app.use('/api/insights', insightsRoutes);
+app.use('/api/assistant', require('./routes/assistant'));
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ingest', ingestLimiter, ingestRoutes);
 app.use('/api/incidents', incidentsRoutes);

@@ -1,7 +1,7 @@
 const express = require('express');
 const { query, queryOne } = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
-const { generateDailySummary, generateAIExplanation, generateChatResponse } = require('../services/aiProcessor');
+const { generateDailySummary, generateAIExplanation } = require('../services/aiProcessor');
 const { parsePositiveInt, safeJsonParse } = require('../utils/security');
 
 const router = express.Router();
@@ -128,66 +128,9 @@ router.get('/trends', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/insights/chat
-router.post('/chat', authMiddleware, async (req, res) => {
-  try {
-    const { message, conversationHistory = [] } = req.body || {};
-    if (typeof message !== 'string' || !message.trim()) {
-      return res.status(400).json({ success: false, message: 'Message is required.' });
-    }
-    if (message.length > 2000) {
-      return res.status(400).json({ success: false, message: 'Message must be 2000 characters or fewer.' });
-    }
-
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    const [alerts, topThreats, suspiciousIPRows] = await Promise.all([
-      query('SELECT * FROM alerts WHERE created_at >= $1 ORDER BY created_at DESC', [cutoff]),
-      query(
-        `SELECT attack_type, COUNT(*) as count, MAX(severity) as max_severity
-         FROM alerts WHERE created_at >= $1 GROUP BY attack_type ORDER BY count DESC LIMIT 5`,
-        [cutoff]
-      ),
-      query(
-        `SELECT DISTINCT ip_address FROM alerts
-         WHERE created_at >= $1 AND severity IN ('critical','high') AND ip_address IS NOT NULL LIMIT 10`,
-        [cutoff]
-      ),
-    ]);
-
-    const critical = alerts.filter((a) => a.severity === 'critical').length;
-    const high = alerts.filter((a) => a.severity === 'high').length;
-    const medium = alerts.filter((a) => a.severity === 'medium').length;
-    const low = alerts.filter((a) => a.severity === 'low').length;
-    const riskLevel = critical > 0 ? 'CRITICAL' : high > 3 ? 'HIGH' : high > 0 ? 'MEDIUM' : 'LOW';
-    const suspiciousIPs = suspiciousIPRows.map((r) => r.ip_address);
-    const recentAlerts = alerts.filter((a) => ['critical', 'high'].includes(a.severity)).slice(0, 10);
-
-    const dbContext = {
-      totalAlerts: alerts.length,
-      critical,
-      high,
-      medium,
-      low,
-      riskLevel,
-      topThreats,
-      suspiciousIPs,
-      recentAlerts,
-    };
-
-    const result = await generateChatResponse(message.trim(), conversationHistory, dbContext);
-    return res.json({
-      success: true,
-      reply: result.reply,
-      source: result.source,
-      provider: result.provider,
-      ai_configured: result.ai_configured,
-      note: result.note || null,
-    });
-  } catch (err) {
-    console.error('[Insights] Chat error:', err.message);
-    return res.status(500).json({ success: false, message: 'Failed to generate chat response.' });
-  }
-});
+// Conversation history is now server-owned; legacy clients must use the persistent API.
+router.post('/chat', authMiddleware, (_req, res) => res.status(410).json({
+  success: false, message: 'Please refresh to use the persistent Security Assistant.',
+}));
 
 module.exports = router;

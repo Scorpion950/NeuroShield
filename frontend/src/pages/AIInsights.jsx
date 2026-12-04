@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { insightsApi, alertsApi } from '../api/client';
 import { parseTimestampSafe } from '../components/alerts/AlertCard';
 import ErrorBanner from '../components/common/ErrorBanner';
-import AIChatbot from '../components/AIChatbot';
+import AIResponse from '../components/common/AIResponse';
 import { Brain, AlertTriangle, Clock, Lightbulb, TrendingUp, Shield, CheckCircle, RefreshCw } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
@@ -68,14 +68,7 @@ function InsightPanel({ alert, insight, onBack }) {
               </div>
             </div>
             <div className="ai-content">
-              {(insight?.aiAnalysis?.explanation || alert.ai_explanation || 'No explanation recorded.')
-                .split('\n')
-                .map((line, i) => (
-                  <React.Fragment key={i}>
-                    {line.replace(/\*\*(.*?)\*\*/g, '$1')}
-                    <br />
-                  </React.Fragment>
-                ))}
+              <AIResponse copy>{insight?.aiAnalysis?.explanation || alert.ai_explanation || 'No explanation recorded.'}</AIResponse>
             </div>
           </div>
 
@@ -92,20 +85,13 @@ function InsightPanel({ alert, insight, onBack }) {
               {(insight?.aiAnalysis?.analysis?.recommendations || []).map((rec, i) => (
                 <div key={i} className="ai-rec-item">
                   <span className="ai-rec-num">{i + 1}.</span>
-                  <span>{rec}</span>
+                  <AIResponse>{rec}</AIResponse>
                 </div>
               ))}
               {(!insight?.aiAnalysis?.analysis?.recommendations ||
                 insight.aiAnalysis.analysis.recommendations.length === 0) && (
                 <div className="ai-content" style={{ fontSize: '0.82rem' }}>
-                  {(alert.ai_recommendation || 'Review the alert and apply appropriate remediation.')
-                    .split('\n')
-                    .map((line, i) => (
-                      <React.Fragment key={i}>
-                        {line}
-                        <br />
-                      </React.Fragment>
-                    ))}
+                  <AIResponse>{alert.ai_recommendation || 'Review the alert and apply appropriate remediation.'}</AIResponse>
                 </div>
               )}
             </div>
@@ -173,7 +159,7 @@ function InsightPanel({ alert, insight, onBack }) {
                   }}
                 >
                   <span style={{ color: 'var(--accent-blue)' }}>•</span>
-                  <span>{e}</span>
+                  <AIResponse>{e}</AIResponse>
                 </div>
               ))}
             </div>
@@ -255,7 +241,7 @@ export default function AIInsights() {
             }
           }}
         />
-        <AIChatbot summary={summary} />
+
       </div>
     );
   }
@@ -315,8 +301,8 @@ export default function AIInsights() {
                   </span>
                 </div>
               </div>
-              <div className="ai-content" style={{ whiteSpace: 'pre-wrap' }}>
-                {(summary?.summary?.summary || 'No activity recorded today.').replace(/\*\*(.*?)\*\*/g, '$1')}
+              <div className="ai-content">
+                <AIResponse copy>{summary?.summary?.summary || 'No activity recorded today.'}</AIResponse>
               </div>
               {summary?.summary?.priority_action && (
                 <div
@@ -336,7 +322,7 @@ export default function AIInsights() {
                   }}
                 >
                   <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span style={{ minWidth: 0 }}>{summary.summary.priority_action}</span>
+                  <AIResponse>{summary.summary.priority_action}</AIResponse>
                 </div>
               )}
             </div>
@@ -442,7 +428,7 @@ export default function AIInsights() {
         </div>
       )}
 
-      <AIChatbot summary={summary} />
+
     </div>
   );
 }

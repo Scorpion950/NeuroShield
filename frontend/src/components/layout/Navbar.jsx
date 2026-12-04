@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAlerts } from '../../context/AlertContext';
-import { Bell, LogOut, ChevronDown, Menu, X, ShieldCheck, Settings2 } from 'lucide-react';
-import LiveFeedStatus from '../common/LiveFeedStatus';
+import { Bell, LogOut, ChevronDown, Menu, X, ShieldCheck, Settings2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const LABELS = {
@@ -97,9 +96,15 @@ export default function Navbar({ onOpenMenu, menuButtonRef }) {
       </div>
 
       <div className="navbar-right">
-        <LiveFeedStatus state={connectionState} onReconnect={reconnect} compactOnMobile />
-
-        <span className="navbar-divider" aria-hidden="true" />
+        {connectionState === 'failed' && (
+          <div className="navbar-stream-warning" role="status" aria-live="polite">
+            <AlertTriangle size={14} aria-hidden="true" />
+            <span className="navbar-stream-warning-text">Live updates unavailable</span>
+            <button type="button" className="ns-live-retry" onClick={reconnect}>
+              Retry
+            </button>
+          </div>
+        )}
 
         <div className="navbar-dropdown-anchor" ref={notifRef}>
           <button

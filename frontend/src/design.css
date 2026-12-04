@@ -216,6 +216,22 @@
 }
 .breadcrumb-separator { color: #474e5c; }
 .navbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.navbar-stream-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--critical-dim);
+  border: 1px solid var(--critical-border);
+  color: #f3a4a7;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  .navbar-stream-warning-text { display: none; }
+}
 
 .navbar-divider { height: 22px; width: 1px; background: var(--border); margin: 0 2px; }
 

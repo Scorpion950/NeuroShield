@@ -174,6 +174,10 @@ code, .font-mono { font-family: 'JetBrains Mono', monospace; overflow-wrap: anyw
   .btn:hover:not(:disabled) { transform: translateY(-1px); }
 }
 .btn:active:not(:disabled) { transform: scale(0.98); }
+a.btn-primary,
+a.btn-primary:hover {
+  color: var(--text-bright);
+}
 .btn-primary {
   background: var(--navy-cta);
   color: var(--text-bright);
@@ -182,6 +186,13 @@ code, .font-mono { font-family: 'JetBrains Mono', monospace; overflow-wrap: anyw
 .btn-primary:hover:not(:disabled) {
   background: var(--navy-cta-hover);
   border-color: var(--accent-blue);
+  color: var(--text-bright);
+}
+a.btn-secondary {
+  color: var(--text-primary);
+}
+a.btn-secondary:hover {
+  color: var(--text-bright);
 }
 .btn-secondary {
   background: #17191e;

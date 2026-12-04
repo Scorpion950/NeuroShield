@@ -211,7 +211,6 @@ export default function Home() {
           <div className="ns-nav-right">
             <Link to={ctaPath} className="ns-nav-cta">
               {isAuthenticated ? 'Console' : 'Sign in'}
-              <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
 
             <button
@@ -279,8 +278,7 @@ export default function Home() {
           className="ns-nav-cta ns-mobile-cta"
           onClick={() => closeMobileMenu(false)}
         >
-          {isAuthenticated ? 'Open console' : 'Sign in to console'}
-          <ArrowUpRight size={16} aria-hidden="true" />
+          {isAuthenticated ? 'Open console' : 'Sign in'}
         </Link>
       </nav>
 

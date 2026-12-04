@@ -356,7 +356,7 @@ export default function Applications() {
                   >
                     <Globe size={18} color="var(--text-secondary)" />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0, paddingRight: app.is_internal ? 64 : 0 }}>
+                  <div style={{ flex: 1, minWidth: 0, paddingRight: app.is_internal ? 82 : 0 }}>
                     <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>{app.name}</div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
                       {app.description || app.url || 'No description'}

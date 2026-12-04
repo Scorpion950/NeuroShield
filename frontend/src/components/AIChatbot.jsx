@@ -240,7 +240,7 @@ export default function AIChatbot({ summary }) {
             ref={inputRef}
             id="chatbot-input"
             className="chatbot-input"
-            placeholder="Ask about alerts, risk posture, or remediation..."
+            placeholder="Ask about alerts or risk..."
             value={input}
             maxLength={2000}
             onChange={(e) => setInput(e.target.value)}

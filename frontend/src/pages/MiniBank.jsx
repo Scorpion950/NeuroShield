@@ -246,19 +246,22 @@ export default function MiniBank() {
                   className="btn btn-secondary"
                   style={{
                     justifyContent: 'flex-start',
-                    gap: '0.6rem',
+                    gap: '0.75rem',
                     fontSize: '0.82rem',
                     whiteSpace: 'normal',
                     textAlign: 'left',
-                    flexWrap: 'wrap',
                     height: 'auto',
+                    minHeight: 48,
+                    padding: '0.65rem 0.85rem',
                     opacity: simRunning && simRunning !== sim.key ? 0.6 : 1,
                   }}
                 >
-                  <sim.icon size={15} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
-                  <span style={{ fontWeight: 600 }}>{sim.label}</span>
-                  <span style={{ color: 'var(--text-muted)', marginLeft: 'auto', fontSize: '0.72rem', textAlign: 'right' }}>{sim.desc}</span>
-                  {simRunning === sim.key && <RefreshCw size={12} className="animate-spin" style={{ marginLeft: 4 }} />}
+                  <sim.icon size={16} style={{ color: sim.color, flexShrink: 0 }} aria-hidden="true" />
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-bright)' }}>{sim.label}</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', lineHeight: 1.35 }}>{sim.desc}</span>
+                  </span>
+                  {simRunning === sim.key && <RefreshCw size={13} className="animate-spin" style={{ flexShrink: 0 }} />}
                 </button>
               ))}
             </div>
@@ -335,7 +338,7 @@ export default function MiniBank() {
           </div>
 
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <span>Demo Ledger Transactions</span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={loadTransactions} disabled={txLoading}>
                 <RefreshCw size={13} className={txLoading ? 'animate-spin' : ''} /> Refresh
@@ -360,9 +363,10 @@ export default function MiniBank() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '0.75rem',
+                    minWidth: 0,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                     <div
                       style={{
                         width: 36,
@@ -372,18 +376,19 @@ export default function MiniBank() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        flexShrink: 0,
                       }}
                     >
                       <ArrowRightLeft size={16} style={{ color: t.type === 'credit' ? 'var(--accent-green)' : 'var(--critical)' }} />
                     </div>
-                    <div>
-                      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.description || t.desc}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{t.description || t.desc}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
                         {t.id} · {t.date ? new Date(t.date).toLocaleDateString() : ''}
                       </div>
                     </div>
                   </div>
-                  <div style={{ fontWeight: 700, color: t.type === 'credit' ? 'var(--accent-green)' : 'var(--critical)', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontWeight: 700, color: t.type === 'credit' ? 'var(--accent-green)' : 'var(--critical)', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                     {t.type === 'credit' ? '+' : '-'}${Number(t.amount).toLocaleString()}
                   </div>
                 </div>

@@ -41,6 +41,9 @@ export default function APIKeys() {
   const [busy, setBusy] = useState(null);
   const [results, setResults] = useState({});
   const [confirmState, setConfirmState] = useState(null);
+  const [copiedExample, setCopiedExample] = useState(false);
+
+  const integrationSnippet = `# curl\ncurl -X POST "${window.location.origin}/api/ingest/log" \\\n  -H "X-API-Key: YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"level":"info","message":"Application health check"}'\n\n# PowerShell\nInvoke-RestMethod -Method Post -Uri "${window.location.origin}/api/ingest/log" \\\n  -Headers @{ "X-API-Key" = "YOUR_API_KEY" } \\\n  -ContentType "application/json" \\\n  -Body '{"level":"info","message":"Application health check"}'`;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -545,9 +548,32 @@ export default function APIKeys() {
           </Link>
         </div>
         <p>Run either example from your backend or terminal. Replace the placeholder with your saved key.</p>
-        <pre>
-          <code>{`# curl\ncurl -X POST "${window.location.origin}/api/ingest/log" \\\n  -H "X-API-Key: YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"level":"info","message":"Application health check"}'\n\n# PowerShell\nInvoke-RestMethod -Method Post -Uri "${window.location.origin}/api/ingest/log" \\\n  -Headers @{ "X-API-Key" = "YOUR_API_KEY" } \\\n  -ContentType "application/json" \\\n  -Body '{"level":"info","message":"Application health check"}'`}</code>
-        </pre>
+        <div className="key-integration-code">
+          <div className="key-integration-bar">
+            <span>Server ingestion examples</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ minHeight: 30, padding: '0.25rem 0.65rem' }}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(integrationSnippet);
+                  setCopiedExample(true);
+                  toast.success('Integration commands copied');
+                  setTimeout(() => setCopiedExample(false), 2000);
+                } catch {
+                  toast.error('Clipboard unavailable');
+                }
+              }}
+            >
+              {copiedExample ? <Check size={13} /> : <Copy size={13} />}
+              {copiedExample ? 'Copied' : 'Copy code'}
+            </button>
+          </div>
+          <pre>
+            <code>{integrationSnippet}</code>
+          </pre>
+        </div>
         <div className="key-security">
           <Shield size={18} />
           <span>

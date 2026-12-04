@@ -74,27 +74,29 @@ export function SeverityTimelineChart({ data }) {
   const showPointDots = formatted.length <= 2 ? { r: 4, strokeWidth: 1.5 } : false;
 
   return (
-    <ResponsiveContainer width="100%" height={240}>
-      <AreaChart data={formatted} margin={{ top: 10, right: 14, left: -12, bottom: 4 }}>
-        <defs>
-          {Object.entries(SEVERITY_COLORS).map(([key, color]) => (
-            <linearGradient key={key} id={`grad-${key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.26} />
-              <stop offset="95%" stopColor={color} stopOpacity={0.02} />
-            </linearGradient>
-          ))}
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" />
-        <XAxis dataKey="time" tick={{ fill: '#737b87', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis allowDecimals={false} tick={{ fill: '#737b87', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <Tooltip content={<CustomTooltip />} />
-        <Legend wrapperStyle={{ fontSize: '11px', color: '#a0a6af' }} />
-        <Area type="monotone" dataKey="critical" name="Critical" stackId="1" stroke={SEVERITY_COLORS.critical} fill="url(#grad-critical)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
-        <Area type="monotone" dataKey="high" name="High" stackId="1" stroke={SEVERITY_COLORS.high} fill="url(#grad-high)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
-        <Area type="monotone" dataKey="medium" name="Medium" stackId="1" stroke={SEVERITY_COLORS.medium} fill="url(#grad-medium)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
-        <Area type="monotone" dataKey="low" name="Low" stackId="1" stroke={SEVERITY_COLORS.low} fill="url(#grad-low)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
-      </AreaChart>
-    </ResponsiveContainer>
+    <div className="chart-container" style={{ minWidth: 0 }}>
+      <ResponsiveContainer width="100%" height={240}>
+        <AreaChart data={formatted} margin={{ top: 10, right: 10, left: -16, bottom: 4 }}>
+          <defs>
+            {Object.entries(SEVERITY_COLORS).map(([key, color]) => (
+              <linearGradient key={key} id={`grad-${key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor={color} stopOpacity={0.26} />
+                <stop offset="95%" stopColor={color} stopOpacity={0.02} />
+              </linearGradient>
+            ))}
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" />
+          <XAxis dataKey="time" interval="preserveStartEnd" tick={{ fill: '#737b87', fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <YAxis allowDecimals={false} tick={{ fill: '#737b87', fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ fontSize: '11px', color: '#a0a6af', paddingTop: 4 }} />
+          <Area type="monotone" dataKey="critical" name="Critical" stackId="1" stroke={SEVERITY_COLORS.critical} fill="url(#grad-critical)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
+          <Area type="monotone" dataKey="high" name="High" stackId="1" stroke={SEVERITY_COLORS.high} fill="url(#grad-high)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
+          <Area type="monotone" dataKey="medium" name="Medium" stackId="1" stroke={SEVERITY_COLORS.medium} fill="url(#grad-medium)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
+          <Area type="monotone" dataKey="low" name="Low" stackId="1" stroke={SEVERITY_COLORS.low} fill="url(#grad-low)" strokeWidth={2} dot={showPointDots} activeDot={{ r: 5, stroke: '#f1f3f5', strokeWidth: 1.5 }} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
@@ -119,19 +121,21 @@ export function AttackTypeChart({ data }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={formatted} margin={{ top: 10, right: 14, left: -4, bottom: 4 }} layout="vertical">
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" horizontal={false} />
-        <XAxis allowDecimals={false} type="number" tick={{ fill: '#737b87', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis dataKey="name" type="category" tick={{ fill: '#a0a6af', fontSize: 11 }} axisLine={false} tickLine={false} width={116} />
-        <Tooltip cursor={{ fill: 'rgba(108, 142, 191, 0.08)' }} content={<CustomTooltip />} />
-        <Bar dataKey="count" name="Alerts" radius={[0, 4, 4, 0]}>
-          {formatted.map((entry, index) => (
-            <Cell key={index} fill={entry.fill} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="chart-container" style={{ minWidth: 0 }}>
+      <ResponsiveContainer width="100%" height={240}>
+        <BarChart data={formatted} margin={{ top: 10, right: 12, left: 0, bottom: 4 }} layout="vertical">
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" horizontal={false} />
+          <XAxis allowDecimals={false} type="number" tick={{ fill: '#737b87', fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <YAxis dataKey="name" type="category" tick={{ fill: '#a0a6af', fontSize: 10.5 }} axisLine={false} tickLine={false} width={96} />
+          <Tooltip cursor={{ fill: 'rgba(108, 142, 191, 0.08)' }} content={<CustomTooltip />} />
+          <Bar dataKey="count" name="Alerts" radius={[0, 4, 4, 0]}>
+            {formatted.map((entry, index) => (
+              <Cell key={index} fill={entry.fill} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
@@ -208,18 +212,20 @@ export function AppDistributionChart({ data }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
-      <BarChart data={formatted} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" vertical={false} />
-        <XAxis dataKey="name" tick={{ fill: '#737b87', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis allowDecimals={false} tick={{ fill: '#737b87', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <Tooltip cursor={{ fill: 'rgba(108, 142, 191, 0.08)' }} content={<CustomTooltip />} />
-        <Bar dataKey="count" name="Alerts" radius={[4, 4, 0, 0]}>
-          {formatted.map((entry, index) => (
-            <Cell key={index} fill={entry.fill} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="chart-container" style={{ minWidth: 0 }}>
+      <ResponsiveContainer width="100%" height={200}>
+        <BarChart data={formatted} margin={{ top: 8, right: 10, left: -16, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.045)" vertical={false} />
+          <XAxis dataKey="name" interval="preserveStartEnd" tick={{ fill: '#737b87', fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <YAxis allowDecimals={false} tick={{ fill: '#737b87', fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <Tooltip cursor={{ fill: 'rgba(108, 142, 191, 0.08)' }} content={<CustomTooltip />} />
+          <Bar dataKey="count" name="Alerts" radius={[4, 4, 0, 0]}>
+            {formatted.map((entry, index) => (
+              <Cell key={index} fill={entry.fill} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

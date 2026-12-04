@@ -17,7 +17,7 @@ function InsightPanel({ alert, insight, onBack }) {
         <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
           ← Back
         </button>
-        <h2 style={{ margin: 0 }}>Alert Investigation: {alert.title}</h2>
+        <h2 style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>Alert Investigation: {alert.title}</h2>
       </div>
 
       <div className={`card alert-item ${alert.severity}`} style={{ marginBottom: '1rem' }}>
@@ -295,13 +295,13 @@ export default function AIInsights() {
                 <div className="ai-icon">
                   <Brain size={20} />
                 </div>
-                <div>
+                <div style={{ flex: '1 1 170px', minWidth: 0 }}>
                   <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>24-Hour Security Summary</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     Computed deterministically from recorded alert counts
                   </div>
                 </div>
-                <div style={{ marginLeft: 'auto' }}>
+                <div style={{ flexShrink: 0 }}>
                   <span
                     className={`badge badge-${
                       summary?.summary?.risk_level === 'CRITICAL'
@@ -329,11 +329,14 @@ export default function AIInsights() {
                     fontSize: '0.83rem',
                     color: 'var(--high)',
                     display: 'flex',
-                    gap: '0.5rem',
-                    alignItems: 'center',
+                    gap: '0.55rem',
+                    alignItems: 'flex-start',
+                    minWidth: 0,
+                    overflowWrap: 'anywhere',
                   }}
                 >
-                  <AlertTriangle size={15} /> {summary.summary.priority_action}
+                  <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span style={{ minWidth: 0 }}>{summary.summary.priority_action}</span>
                 </div>
               )}
             </div>
@@ -364,10 +367,10 @@ export default function AIInsights() {
                     className={`alert-item insight-alert-button ${alert.severity}`}
                     onClick={() => loadAlertInsight(alert)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', minWidth: 0 }}>
                       <span className={`badge badge-${alert.severity}`}>{alert.severity}</span>
-                      <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)', flex: 1, minWidth: 160 }}>{alert.title}</span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--accent-blue)' }}>Inspect →</span>
+                      <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)', flex: '1 1 140px', minWidth: 0, overflowWrap: 'anywhere' }}>{alert.title}</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--accent-blue)', flexShrink: 0 }}>Inspect →</span>
                     </div>
                   </button>
                 ))
@@ -397,7 +400,7 @@ export default function AIInsights() {
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', width: 20, textAlign: 'center' }}>
                       #{i + 1}
                     </span>
-                    <div style={{ flex: 1 }}>
+                    <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>{t.attack_type}</div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t.count} incident(s)</div>
                     </div>
@@ -423,10 +426,12 @@ export default function AIInsights() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: '0.5rem',
+                      minWidth: 0,
                     }}
                   >
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>{app.source_app || 'Unknown'}</span>
-                    <span className="badge badge-info">{app.alert_count} alerts</span>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', minWidth: 0, overflowWrap: 'anywhere' }}>{app.source_app || 'Unknown'}</span>
+                    <span className="badge badge-info" style={{ flexShrink: 0 }}>{app.alert_count} alerts</span>
                   </div>
                 ))
               ) : (

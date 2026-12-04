@@ -149,11 +149,11 @@ export default function AlertCard({
             )}
           </div>
 
-          <div style={{ fontWeight: 600, color: 'var(--text-bright)', marginBottom: '0.35rem', fontSize: '0.92rem' }}>
+          <div style={{ fontWeight: 600, color: 'var(--text-bright)', marginBottom: '0.35rem', fontSize: '0.92rem', overflowWrap: 'anywhere' }}>
             {alert.title}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem 0.85rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.7rem' }}>
             {alert.source_app && (
               <span className="meta-with-icon">
                 <Box size={13} aria-hidden="true" />
@@ -185,7 +185,7 @@ export default function AlertCard({
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setExpanded((e) => !e)} disabled={busy}>
               {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               Rule Guidance

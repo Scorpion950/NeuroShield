@@ -482,7 +482,12 @@ export default function InteractiveConsolePreview() {
                       </span>
                     )}
                   </div>
-                  <div className="ns-prev-chart-bars" role="group" aria-label="Interactive sample threat chart">
+                  <div
+                    className="ns-prev-chart-bars"
+                    style={{ '--bar-count': series.points.length }}
+                    role="group"
+                    aria-label="Interactive sample threat chart"
+                  >
                     {series.points.map((pt, idx) => {
                       const total = pt.critical + pt.high + pt.medium;
                       const heightPct = Math.max(14, Math.round((total / maxBarTotal) * 100));

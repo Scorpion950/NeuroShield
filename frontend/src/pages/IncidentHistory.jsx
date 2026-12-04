@@ -498,7 +498,7 @@ export default function IncidentHistory() {
       </div>
 
       {total > LIMIT && (
-        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', marginTop: '1.25rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: '1.25rem' }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"

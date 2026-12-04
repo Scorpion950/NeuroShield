@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   ArrowUpRight,
+  Check,
+  Copy,
   Database,
   Globe,
   KeyRound,
   Layers,
   Menu,
+  Plus,
   ScanSearch,
   ShieldCheck,
   X,
@@ -43,37 +46,74 @@ const CAPABILITIES = [
   },
 ];
 
+const INTEGRATION_SAMPLE = `POST /api/ingest/log
+X-API-Key: YOUR_API_KEY
+Content-Type: application/json
+
+${JSON.stringify(
+  {
+    level: 'warn',
+    message: 'Repeated failed login attempt',
+    endpoint: '/api/auth/login',
+    method: 'POST',
+    status_code: 401,
+  },
+  null,
+  2
+)}`;
+
 const QUESTIONS = [
-  [
-    'What does NeuroShield monitor?',
-    'NeuroShield ingests structured logs and security events sent by registered applications. It runs rule-based detectors for brute force, SQL injection, XSS, unauthorized admin access, privilege escalation, and abnormal request patterns, then stores alerts and incident records in one console.',
-  ],
-  [
-    'How do I connect an application?',
-    'Sign in as the configured owner, register an application on the Applications page, and copy its generated ingestion key on the API Keys page. Send logs from your server with the X-API-Key header rather than placing keys in client-side code.',
-  ],
-  [
-    'Is MiniBank a real banking system?',
-    'No. MiniBank is a built-in simulated environment used solely to test and demonstrate threat detection workflows. It contains no real customer accounts or funds.',
-  ],
-  [
-    'Does NeuroShield automatically block traffic in my app?',
-    'NeuroShield maintains the active IP blocklist and exposes an authenticated check endpoint (GET /api/blocked-ips/check/:ip). Enforcing blocks at runtime requires integrating that check into your firewall, proxy, or application middleware.',
-  ],
+  {
+    id: 'monitor',
+    q: 'What does NeuroShield monitor?',
+    a: 'NeuroShield ingests structured logs and security events sent by registered applications. It runs rule-based detectors for brute force, SQL injection, XSS, unauthorized admin access, privilege escalation, and abnormal request patterns, then stores alerts and incident records in one console.',
+  },
+  {
+    id: 'connect',
+    q: 'How do I connect an application?',
+    a: 'Sign in as the configured owner, register an application on the Applications page, and copy its generated ingestion key on the API Keys page. Send logs from your server with the X-API-Key header rather than placing keys in client-side code.',
+  },
+  {
+    id: 'minibank',
+    q: 'Is MiniBank a real banking system?',
+    a: 'No. MiniBank is a built-in simulated environment used solely to test and demonstrate threat detection workflows. It contains no real customer accounts or funds.',
+  },
+  {
+    id: 'blocklist',
+    q: 'Does NeuroShield automatically block traffic in my app?',
+    a: 'NeuroShield maintains the active IP blocklist and exposes an authenticated check endpoint (GET /api/blocked-ips/check/:ip). Enforcing blocks at runtime requires integrating that check into your firewall, proxy, or application middleware.',
+  },
 ];
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('platform');
+  const [openFaq, setOpenFaq] = useState(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const menuBtnRef = useRef(null);
   const drawerCloseRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
   const ctaPath = isAuthenticated ? '/dashboard' : '/login';
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(INTEGRATION_SAMPLE);
+      setCopiedCode(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      setCopiedCode(false);
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -329,23 +369,30 @@ export default function Home() {
                 <span className="ns-rule" aria-hidden="true" />
               </div>
               <h2>Connect your server in minutes.</h2>
-              <p>
+              <p className="ns-integration-desc">
                 Forward application logs with an active key in the <code>X-API-Key</code> header. Verify credentials anytime via{' '}
                 <code>GET /api/ingest/verify</code> without generating test noise.
               </p>
-              <pre className="ns-code">
-                <code>{`POST /api/ingest/log\nX-API-Key: YOUR_API_KEY\nContent-Type: application/json\n\n${JSON.stringify(
-                  {
-                    level: 'warn',
-                    message: 'Repeated failed login attempt',
-                    endpoint: '/api/auth/login',
-                    method: 'POST',
-                    status_code: 401,
-                  },
-                  null,
-                  2
-                )}`}</code>
-              </pre>
+              <div className="ns-code-block" role="region" aria-label="Sample log ingestion HTTP request">
+                <div className="ns-code-bar">
+                  <span className="ns-code-label">HTTP · POST /api/ingest/log</span>
+                  <div className="ns-code-actions">
+                    <span className="ns-code-scroll-hint" aria-hidden="true">Swipe to scroll</span>
+                    <button
+                      type="button"
+                      className={`ns-code-copy ${copiedCode ? 'is-copied' : ''}`}
+                      onClick={handleCopyCode}
+                      aria-label={copiedCode ? 'Code copied to clipboard' : 'Copy API request code'}
+                    >
+                      {copiedCode ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      <span>{copiedCode ? 'Copied' : 'Copy code'}</span>
+                    </button>
+                  </div>
+                </div>
+                <pre className="ns-code">
+                  <code>{INTEGRATION_SAMPLE}</code>
+                </pre>
+              </div>
               <Link to={ctaPath} className="ns-textlink">
                 Manage application keys
                 <ArrowUpRight size={16} aria-hidden="true" />
@@ -367,17 +414,41 @@ export default function Home() {
             </ScrollReveal>
 
             <ScrollReveal className="ns-faq-list" delay={70}>
-              {QUESTIONS.map(([question, answer]) => (
-                <details key={question}>
-                  <summary>
-                    <span>{question}</span>
-                    <span className="ns-faq-plus" aria-hidden="true">
-                      +
-                    </span>
-                  </summary>
-                  <p>{answer}</p>
-                </details>
-              ))}
+              {QUESTIONS.map(({ id, q, a }) => {
+                const isOpen = openFaq === id;
+                const btnId = `faq-btn-${id}`;
+                const panelId = `faq-panel-${id}`;
+                return (
+                  <div key={id} className={`ns-faq-item ${isOpen ? 'is-open' : ''}`}>
+                    <h3>
+                      <button
+                        id={btnId}
+                        type="button"
+                        className="ns-faq-trigger"
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        onClick={() => setOpenFaq((prev) => (prev === id ? null : id))}
+                      >
+                        <span className="ns-faq-question">{q}</span>
+                        <span className="ns-faq-plus" aria-hidden="true">
+                          <Plus size={18} strokeWidth={1.9} />
+                        </span>
+                      </button>
+                    </h3>
+                    <div
+                      id={panelId}
+                      role="region"
+                      aria-labelledby={btnId}
+                      className="ns-faq-answer-wrap"
+                      aria-hidden={!isOpen}
+                    >
+                      <div className="ns-faq-answer-inner">
+                        <p>{a}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </ScrollReveal>
           </div>
         </section>

@@ -302,13 +302,14 @@ export default function Settings() {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '1rem',
+              flexWrap: 'wrap',
               padding: '1rem 1.15rem',
               background: 'var(--bg-secondary)',
               border: '1px solid var(--border)',
               borderRadius: 8,
             }}
           >
-            <div>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
                 Critical Alert Toast Notifications
               </div>
@@ -337,7 +338,7 @@ export default function Settings() {
               borderRadius: 8,
             }}
           >
-            <div>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
                 Dashboard Auto-Refresh Interval
               </div>
@@ -348,7 +349,7 @@ export default function Settings() {
             <select
               className="input"
               aria-label="Dashboard auto-refresh interval"
-              style={{ width: 'auto', minWidth: 150 }}
+              style={{ flex: '0 1 200px', width: '100%', maxWidth: 220 }}
               disabled={savingPrefs}
               value={refreshIntervalSec}
               onChange={(e) => handleSavePreferences(notifyCritical, Number(e.target.value))}
